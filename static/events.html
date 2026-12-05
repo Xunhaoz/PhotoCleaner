@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>活動相簿規劃 — PhotoCleaner</title>
+<style>
+  :root {
+    --bg:#161618; --panel:#222226; --card:#2c2c30; --line:#38383d;
+    --text:#f2f2f7; --dim:#8e8e93; --accent:#0a84ff; --ok:#30d158;
+    --warn:#ff9f0a; --danger:#ff453a;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px -apple-system,"PingFang TC",sans-serif; background:var(--bg); color:var(--text); display:flex; height:100vh; overflow:hidden; user-select:none; }
+
+  #side { width:310px; background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; flex-shrink:0; }
+  .nav { display:flex; gap:6px; padding:10px 12px 6px; border-bottom:1px solid var(--line); }
+  .nav a { flex:1; text-align:center; padding:6px 8px; border-radius:6px; text-decoration:none; color:var(--dim); font-size:13px; font-weight:600; }
+  .nav a.on { background:var(--accent); color:#fff; }
+  .nav a:hover:not(.on) { background:var(--card); color:var(--text); }
+
+  #sideHead { padding:10px 12px; border-bottom:1px solid var(--line); font-size:12px; color:var(--dim); display:flex; flex-direction:column; gap:6px; }
+  #rootRow { display:flex; align-items:center; justify-content:space-between; background:var(--bg); padding:5px 8px; border-radius:6px; cursor:pointer; color:var(--text); }
+  #rootRow:hover { background:#2a2a2e; }
+  #tree { flex:1; overflow-y:auto; padding:6px 0 16px; }
+
+  .fhead { display:flex; align-items:center; gap:6px; padding:8px 10px 4px; font-weight:700; font-size:13px; color:#d1d1d6; }
+  .fhead .fname { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
+  .fhead .fbtn { opacity:.6; cursor:pointer; font-size:12px; padding:2px 5px; border-radius:4px; }
+  .fhead .fbtn:hover { opacity:1; background:var(--card); }
+
+  .alb { display:flex; align-items:center; gap:7px; padding:6px 10px 6px 18px; cursor:pointer; font-size:13px; border-left:3px solid transparent; }
+  .alb:hover { background:#2d2d32; }
+  .alb.on { background:rgba(10,132,255,.22); border-left-color:var(--accent); }
+  .alb.off { opacity:.48; }
+  .alb input[type=checkbox] { accent-color:var(--ok); cursor:pointer; margin:0; width:15px; height:15px; flex-shrink:0; }
+  .alb .aname { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .alb .acnt { color:var(--dim); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .alb .pill { font-size:10px; padding:1px 4px; border-radius:3px; background:#30d15833; color:#30d158; }
+  .alb .pill.resc { background:#ff9f0a33; color:#ff9f0a; }
+
+  .pool-item { margin:10px 10px 4px; padding:8px 10px; border-radius:8px; background:var(--card); cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-size:13px; }
+  .pool-item:hover { background:#36363c; }
+  .pool-item.on { outline:2px solid var(--accent); }
+
+  #main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  #top { padding:10px 16px; border-bottom:1px solid var(--line); display:flex; flex-direction:column; gap:8px; background:var(--panel); }
+  .top-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  #top h2 { margin:0; font-size:17px; flex:1; min-width:180px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sub { font-size:12px; color:var(--dim); display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+
+  button, select, input[type=text] { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 10px; font:inherit; font-size:13px; cursor:pointer; }
+  input[type=text] { cursor:text; background:var(--bg); }
+  button:hover:not(:disabled) { background:#3a3a40; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.ok { background:var(--ok); border-color:var(--ok); color:#000; font-weight:700; }
+  button.danger { background:var(--danger); border-color:var(--danger); color:#fff; font-weight:600; }
+  button.chip { padding:3px 9px; font-size:12px; border-radius:99px; }
+  button.chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.4; cursor:default; }
+
+  #content { flex:1; overflow-y:auto; padding:12px 16px 24px; }
+  .section-h { display:flex; align-items:center; gap:10px; margin:14px 0 8px; padding-bottom:6px; border-bottom:1px solid var(--line); font-size:13px; font-weight:600; color:#d1d1d6; }
+  .cells { display:flex; flex-wrap:wrap; gap:8px; }
+  .cell { position:relative; width:168px; height:196px; border-radius:7px; overflow:hidden; cursor:pointer; outline:3px solid transparent; background:#000; display:flex; flex-direction:column; }
+  .cell .imgwrap { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#111; }
+  .cell img { width:100%; height:100%; object-fit:cover; display:block; }
+  .cell .cap { padding:4px 6px; font-size:11px; background:#202024; color:#d1d1d6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cell.sel { outline-color:var(--accent); }
+  .cell.sel::after { content:"✓"; position:absolute; top:6px; right:6px; width:22px; height:22px; border-radius:50%; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; box-shadow:0 1px 4px rgba(0,0,0,.6); }
+  .cell.sel img { opacity:.75; }
+  .badge-tl { position:absolute; left:5px; top:5px; font-size:10px; font-weight:700; padding:1px 5px; border-radius:4px; background:rgba(0,0,0,.78); color:#fff; }
+  .badge-tl.resc { background:var(--warn); color:#000; }
+  .badge-tl.low { background:#bf5af2; color:#fff; }
+  .badge-br { position:absolute; right:5px; bottom:28px; font-size:10px; font-weight:700; padding:1px 5px; border-radius:4px; background:rgba(0,0,0,.78); color:#ffd60a; }
+
+  #selBar { display:none; align-items:center; gap:8px; padding:8px 16px; background:#1f2a3a; border-top:1px solid #2c4a70; flex-shrink:0; }
+  #bar { display:flex; align-items:center; gap:10px; padding:10px 16px; background:#1c1c20; border-top:1px solid var(--line); flex-shrink:0; }
+  #bar .info { flex:1; font-size:13px; color:#d1d1d6; }
+
+  #preview { position:fixed; inset:0; background:rgba(0,0,0,.93); display:none; align-items:center; justify-content:center; flex-direction:column; z-index:20; }
+  #preview img { max-height:84vh; max-width:92vw; border-radius:6px; }
+  #preview .pcap { margin-top:10px; color:#e5e5ea; font-size:13px; text-align:center; max-width:85vw; }
+
+  #modalBg { position:fixed; inset:0; background:rgba(0,0,0,.7); display:none; align-items:center; justify-content:center; z-index:30; }
+  #modal { background:var(--panel); border:1px solid var(--line); border-radius:10px; width:560px; max-width:92vw; max-height:82vh; display:flex; flex-direction:column; padding:16px; }
+  #modal h3 { margin:0 0 10px; font-size:16px; }
+  #modalBody { flex:1; overflow-y:auto; font-size:13px; line-height:1.55; }
+  #modalFoot { display:flex; justify-content:flex-end; gap:8px; margin-top:14px; }
+
+  #toast { position:fixed; top:14px; left:50%; transform:translateX(-50%); background:var(--ok); color:#000; padding:8px 16px; border-radius:8px; display:none; z-index:40; font-weight:700; box-shadow:0 4px 16px rgba(0,0,0,.5); }
+  #toast.err { background:var(--danger); color:#fff; }
+</style>
+</head>
+<body>
+<div id="side">
+  <div class="nav">
+    <a href="/">📱 截圖清理</a>
+    <a href="/events" class="on">🗂️ 活動相簿</a>
+  </div>
+  <div id="sideHead">
+    <div id="sum">載入中…</div>
+    <div id="rootRow" title="點擊更改寫入照片 App 時的頂層根檔案夾（留空代表直接建在最外層）">
+      <span id="rootTxt">根檔案夾：✨ 活動整理</span>
+      <span style="color:var(--accent);font-size:11px">編輯</span>
+    </div>
+  </div>
+  <div id="tree"></div>
+</div>
+
+<div id="main">
+  <div id="top">
+    <div class="top-row">
+      <h2 id="title">請選擇左側相簿</h2>
+      <div id="topActions" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+    </div>
+    <div class="sub" id="subRow"></div>
+  </div>
+  <div id="content"></div>
+  <div id="selBar"></div>
+  <div id="bar">
+    <div class="info" id="barInfo">載入中…</div>
+    <button id="btnDryRun">📋 預覽寫入清單</button>
+    <button class="ok" id="btnApply">🚀 套用全部已確認相簿到照片 App</button>
+  </div>
+</div>
+
+<div id="preview"><img id="pimg"><div class="pcap" id="pcap"></div></div>
+<div id="modalBg"><div id="modal"><h3 id="modalTitle"></h3><div id="modalBody"></div><div id="modalFoot"></div></div></div>
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+let PROP = null;
+let mode = 'album'; // 'album' | 'unassigned'
+let curAlbumId = null;
+let curAlbumData = null;
+let curFilter = 'all'; // 'all' | 'rescued_nogps' | 'nogps' | 'video'
+let unFilters = { kind: '', year: '', q: '' };
+let unData = null;
+
+// Selection state for primary grid & nearby grid
+let mainOrder = [], mainMap = {}, mainSel = new Set(), mainAnchor = null, focusIdx = -1;
+let nearSel = new Set(), nearAnchor = null, nearOrder = [];
+let showNearby = false;
+
+function toast(msg, err) {
+  const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : '';
+  t.style.display = 'block'; clearTimeout(t._h);
+  t._h = setTimeout(() => t.style.display = 'none', err ? 6000 : 2800);
+}
+async function api(url, body) {
+  const opt = body ? { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) } : {};
+  const r = await fetch(url, opt);
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.detail || d.error || r.statusText);
+  return d;
+}
+function openModal(title, html, buttons) {
+  $('#modalTitle').textContent = title;
+  $('#modalBody').innerHTML = html;
+  const f = $('#modalFoot'); f.innerHTML = '';
+  for (const b of buttons) {
+    const btn = document.createElement('button');
+    btn.textContent = b.text; if (b.cls) btn.className = b.cls;
+    btn.onclick = () => { if (b.close !== false) $('#modalBg').style.display = 'none'; if (b.onClick) b.onClick(); };
+    f.appendChild(btn);
+  }
+  $('#modalBg').style.display = 'flex';
+}
+$('#modalBg').onclick = e => { if (e.target.id === 'modalBg') $('#modalBg').style.display = 'none'; };
+
+function allAlbumsFlat() {
+  const out = [];
+  for (const f of PROP.folders) for (const a of f.albums) out.push({ ...a, folder_id: f.id, folder_name: f.name });
+  return out;
+}
+
+async function loadProposal(keepView = true) {
+  PROP = await api('/api/events/proposal');
+  const s = PROP.stats;
+  $('#sum').textContent = `共 ${s.total_media} 筆 · 已分配 ${s.assigned} · 未歸類 ${s.unassigned}` + (s.deleted ? ` · 已刪 ${s.deleted}` : '');
+  $('#rootTxt').textContent = PROP.root_folder ? `根檔案夾：${PROP.root_folder}` : '根檔案夾：（直接建在最外層）';
+  $('#barInfo').textContent = `已確認 ${s.approved_folders} 個檔案夾 · ${s.approved_albums} / ${s.total_albums} 本相簿 · ${s.approved_items} 筆素材`;
+  $('#btnApply').disabled = s.approved_albums === 0;
+  renderTree();
+  if (!keepView) {
+    const first = allAlbumsFlat()[0];
+    if (first) await openAlbum(first.id);
+    else await openUnassigned();
+  }
+}
+
+function renderTree() {
+  const t = $('#tree'); t.innerHTML = '';
+  for (const f of PROP.folders) {
+    const fh = document.createElement('div'); fh.className = 'fhead';
+    fh.innerHTML = `<span class="fname"></span><span class="fbtn" title="新增相簿到此檔案夾">＋</span><span class="fbtn" title="重新命名檔案夾">✎</span>`;
+    fh.querySelector('.fname').textContent = `${f.name} (${f.albums.length})`;
+    const [bAdd, bRen] = fh.querySelectorAll('.fbtn');
+    bAdd.onclick = () => createAlbumPrompt(f.id, []);
+    bRen.onclick = async () => {
+      const n = prompt('新檔案夾名稱：', f.name);
+      if (!n || n.trim() === f.name) return;
+      await api('/api/events/proposal/action', { action:'rename_folder', folder_id:f.id, name:n.trim() });
+      await loadProposal(true);
+      if (mode === 'album' && curAlbumId) await openAlbum(curAlbumId);
+    };
+    t.appendChild(fh);
+
+    for (const a of f.albums) {
+      const row = document.createElement('div');
+      row.className = 'alb' + (mode === 'album' && curAlbumId === a.id ? ' on' : '') + (a.approved ? '' : ' off');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = a.approved;
+      cb.title = '勾選代表要新增這本相簿到照片 App';
+      cb.onclick = async e => {
+        e.stopPropagation();
+        await api('/api/events/proposal/action', { action:'toggle_album', album_id:a.id, approved:cb.checked });
+        await loadProposal(true);
+      };
+      const name = document.createElement('span'); name.className = 'aname'; name.textContent = a.name;
+      const cnt = document.createElement('span'); cnt.className = 'acnt'; cnt.textContent = a.count;
+      row.append(cb, name);
+      if (a.rescued_count) {
+        const p = document.createElement('span'); p.className = 'pill resc'; p.textContent = `📌${a.rescued_count}`; p.title = `含 ${a.rescued_count} 筆跨日撈回的無 GPS 照片`;
+        row.appendChild(p);
+      }
+      if (a.applied) {
+        const p = document.createElement('span'); p.className = 'pill'; p.textContent = '✓'; p.title = '已套用到照片 App';
+        row.appendChild(p);
+      }
+      row.appendChild(cnt);
+      row.onclick = () => openAlbum(a.id);
+      t.appendChild(row);
+    }
+  }
+
+  const addF = document.createElement('div');
+  addF.style.cssText = 'padding:8px 14px';
+  addF.innerHTML = `<button style="width:100%;font-size:12px">＋ 新增檔案夾</button>`;
+  addF.firstChild.onclick = async () => {
+    const n = prompt('新檔案夾名稱（例如：🎉 特別活動）：');
+    if (!n || !n.trim()) return;
+    await api('/api/events/proposal/action', { action:'create_folder', name:n.trim() });
+    await loadProposal(true); toast(`已新增檔案夾「${n.trim()}」`);
+  };
+  t.appendChild(addF);
+
+  const pool = document.createElement('div');
+  pool.className = 'pool-item' + (mode === 'unassigned' ? ' on' : '');
+  pool.innerHTML = `<span>📦 未歸類照片池</span><span style="color:var(--dim)">${PROP.stats.unassigned}</span>`;
+  pool.onclick = () => openUnassigned();
+  t.appendChild(pool);
+}
+
+$('#rootRow').onclick = async () => {
+  const n = prompt('套用到 Apple 照片 App 時的根檔案夾名稱：\n（填寫名稱會把所有新檔案夾集中包在裡面；清空則直接建在照片 App 最外層）', PROP.root_folder || '');
+  if (n === null) return;
+  await api('/api/events/proposal/action', { action:'set_root_folder', root_folder: n.trim() });
+  await loadProposal(true);
+  toast(n.trim() ? `根檔案夾設為「${n.trim()}」` : '將直接建立於照片 App 最外層');
+};
+
+async function openAlbum(id) {
+  mode = 'album'; curAlbumId = id; curFilter = 'all';
+  mainSel.clear(); mainAnchor = null; focusIdx = -1;
+  nearSel.clear(); nearAnchor = null; showNearby = false;
+  renderTree();
+  curAlbumData = await api('/api/events/album/' + encodeURIComponent(id));
+  renderAlbumView();
+  $('#content').scrollTop = 0;
+}
+
+function renderAlbumView() {
+  const d = curAlbumData;
+  const allItems = d.items;
+  const filtered = allItems.filter(it => {
+    if (curFilter === 'rescued_nogps') return it.tag === 'rescued_nogps';
+    if (curFilter === 'nogps') return !it.has_gps;
+    if (curFilter === 'video') return it.video;
+    return true;
+  });
+  mainOrder = filtered.map(x => x.uuid);
+  mainMap = Object.fromEntries(allItems.map(x => [x.uuid, x]));
+
+  $('#title').textContent = `${d.album.name}（${allItems.length} 筆）`;
+  const ta = $('#topActions'); ta.innerHTML = '';
+
+  // Folder dropdown
+  const fSel = document.createElement('select');
+  fSel.title = '所屬檔案夾';
+  for (const f of PROP.folders) {
+    const o = document.createElement('option'); o.value = f.id; o.textContent = f.name;
+    if (f.id === d.folder.id) o.selected = true;
+    fSel.appendChild(o);
+  }
+  fSel.onchange = async () => {
+    await api('/api/events/proposal/action', { action:'move_album_folder', album_id:d.album.id, folder_id:fSel.value });
+    await loadProposal(true); await openAlbum(d.album.id);
+    toast('已移動到新檔案夾');
+  };
+  ta.appendChild(fSel);
+
+  const mkBtn = (txt, fn, cls='') => { const b = document.createElement('button'); b.textContent = txt; if (cls) b.className = cls; b.onclick = fn; ta.appendChild(b); };
+  mkBtn('✎ 改名', async () => {
+    const n = prompt('相簿名稱：', d.album.name);
+    if (!n || n.trim() === d.album.name) return;
+    await api('/api/events/proposal/action', { action:'rename_album', album_id:d.album.id, name:n.trim() });
+    await loadProposal(true); await openAlbum(d.album.id);
+  });
+  mkBtn('⇄ 合併到…', () => mergeAlbumModal(d.album));
+  mkBtn('🗑 移除相簿', async () => {
+    if (!confirm(`移除相簿「${d.album.name}」？（照片不會從圖庫刪除，只會回到未歸類池）`)) return;
+    await api('/api/events/proposal/action', { action:'delete_album', album_id:d.album.id });
+    await loadProposal(false); toast('已移除相簿');
+  });
+  mkBtn('🚀 只寫入這 1 本測試', () => applyAlbums([d.album.id], d.album.name), 'primary');
+
+  // Sub row: reason + filter chips
+  const rescuedN = allItems.filter(x => x.tag === 'rescued_nogps').length;
+  const nogpsN = allItems.filter(x => !x.has_gps).length;
+  const vidN = allItems.filter(x => x.video).length;
+  const sr = $('#subRow'); sr.innerHTML = '';
+  const rspan = document.createElement('span'); rspan.textContent = d.album.reason || ''; sr.appendChild(rspan);
+  const chips = [
+    ['all', `全部 (${allItems.length})`],
+    ...(rescuedN ? [['rescued_nogps', `📌 跨日撈回 (${rescuedN})`]] : []),
+    ['nogps', `NoGPS (${nogpsN})`],
+    ...(vidN ? [['video', `🎬 影片 (${vidN})`]] : []),
+  ];
+  for (const [k, lbl] of chips) {
+    const b = document.createElement('button'); b.className = 'chip' + (curFilter === k ? ' on' : '');
+    b.textContent = lbl; b.onclick = () => { curFilter = k; mainSel.clear(); renderAlbumView(); };
+    sr.appendChild(b);
+  }
+  const selAllBtn = document.createElement('button'); selAllBtn.className = 'chip'; selAllBtn.textContent = '全選';
+  selAllBtn.onclick = () => { mainOrder.forEach(u => mainSel.add(u)); paintSelection(); };
+  sr.appendChild(selAllBtn);
+
+  // Content: main grid + optional nearby section
+  const c = $('#content'); c.innerHTML = '';
+  const grid = document.createElement('div'); grid.className = 'cells';
+  filtered.forEach((it, idx) => grid.appendChild(makeCell(it, idx, 'main')));
+  c.appendChild(grid);
+
+  if (d.nearby && d.nearby.length) {
+    nearOrder = d.nearby.map(x => x.uuid);
+    const sh = document.createElement('div'); sh.className = 'section-h';
+    sh.innerHTML = `<span>🔍 同期間前後 ±2 天內未納入的照片（${d.nearby.length} 筆）</span>`;
+    const toggle = document.createElement('button'); toggle.className = 'chip';
+    toggle.textContent = showNearby ? '收合' : '展開補選';
+    toggle.onclick = () => { showNearby = !showNearby; renderAlbumView(); };
+    sh.appendChild(toggle);
+    if (showNearby && nearSel.size) {
+      const addBtn = document.createElement('button'); addBtn.className = 'ok';
+      addBtn.textContent = `＋ 把已選 ${nearSel.size} 筆補進「${d.album.name}」`;
+      addBtn.onclick = async () => {
+        await api('/api/events/proposal/action', { action:'add_items', album_id:d.album.id, uuids:[...nearSel] });
+        toast(`已補入 ${nearSel.size} 筆`);
+        await loadProposal(true); await openAlbum(d.album.id);
+      };
+      sh.appendChild(addBtn);
+    }
+    c.appendChild(sh);
+    if (showNearby) {
+      const ng = document.createElement('div'); ng.className = 'cells';
+      d.nearby.forEach((it, idx) => ng.appendChild(makeCell(it, idx, 'near')));
+      c.appendChild(ng);
+    }
+  }
+  paintSelection();
+}
+
+async function openUnassigned() {
+  mode = 'unassigned'; curAlbumId = null;
+  mainSel.clear(); mainAnchor = null; focusIdx = -1;
+  renderTree();
+  const qs = new URLSearchParams(unFilters).toString();
+  unData = await api('/api/events/unassigned?' + qs);
+  renderUnassignedView();
+  $('#content').scrollTop = 0;
+}
+
+function renderUnassignedView() {
+  const d = unData;
+  mainOrder = d.items.map(x => x.uuid);
+  mainMap = Object.fromEntries(d.items.map(x => [x.uuid, x]));
+  $('#title').textContent = `📦 未歸類照片池（符合 ${d.total_matched} 筆${d.total_matched > d.items.length ? `，顯示前 ${d.items.length}` : ''}）`;
+  $('#topActions').innerHTML = '';
+
+  const sr = $('#subRow'); sr.innerHTML = '';
+  const kinds = [['', '全部'], ['event', '活動(event)'], ['theme', '主題(theme)'], ['casual', '日常(casual)'], ['utility', '工具/雜訊(utility)'], ['unclear', '不明']];
+  for (const [k, lbl] of kinds) {
+    const cnt = k ? (d.by_kind[k] || 0) : Object.values(d.by_kind).reduce((a,b)=>a+b, 0);
+    const b = document.createElement('button'); b.className = 'chip' + (unFilters.kind === k ? ' on' : '');
+    b.textContent = `${lbl} ${cnt}`;
+    b.onclick = () => { unFilters.kind = k; openUnassigned(); };
+    sr.appendChild(b);
+  }
+  const ySel = document.createElement('select');
+  ySel.innerHTML = `<option value="">全部年份</option>` + Object.entries(d.by_year).map(([y,n]) => `<option value="${y}" ${unFilters.year===y?'selected':''}>${y} (${n})</option>`).join('');
+  ySel.onchange = () => { unFilters.year = ySel.value; openUnassigned(); };
+  sr.appendChild(ySel);
+
+  const qIn = document.createElement('input'); qIn.type = 'text'; qIn.placeholder = '搜尋活動、場景、地點…'; qIn.value = unFilters.q;
+  qIn.onkeydown = e => { if (e.key === 'Enter') { unFilters.q = qIn.value; openUnassigned(); } };
+  sr.appendChild(qIn);
+  const qBtn = document.createElement('button'); qBtn.textContent = '搜尋'; qBtn.onclick = () => { unFilters.q = qIn.value; openUnassigned(); };
+  sr.appendChild(qBtn);
+
+  const c = $('#content'); c.innerHTML = '';
+  const grid = document.createElement('div'); grid.className = 'cells';
+  d.items.forEach((it, idx) => grid.appendChild(makeCell(it, idx, 'main')));
+  c.appendChild(grid);
+  paintSelection();
+}
+
+function makeCell(it, idx, group) {
+  const c = document.createElement('div'); c.className = 'cell'; c.dataset.u = it.uuid; c.dataset.g = group;
+  const dt = (it.taken_at || '').slice(0, 10);
+  c.title = `${dt} ${it.place || 'NoGPS'}\n[${it.kind}] ${it.event_hint}\n${it.scene}\n${it.filename}`;
+  let tl = '';
+  if (it.tag === 'rescued_nogps') tl = `<span class="badge-tl resc">📌 跨日撈回</span>`;
+  else if (it.tag === 'low_conf') tl = `<span class="badge-tl low">? 邊界</span>`;
+  else if (group === 'near' || mode === 'unassigned') tl = `<span class="badge-tl">${it.event_hint || it.kind}</span>`;
+  const br = it.video ? `<span class="badge-br">▶ ${it.duration ? Math.round(it.duration)+'s' : 'VID'}</span>` : '';
+  c.innerHTML = `<div class="imgwrap"><img loading="lazy" src="/evthumb/s/${it.uuid}"></div>${tl}${br}<div class="cap">${dt} · ${it.scene || it.event_hint || ''}</div>`;
+  c.onclick = e => {
+    const isMain = group === 'main';
+    const order = isMain ? mainOrder : nearOrder;
+    const set = isMain ? mainSel : nearSel;
+    let anc = isMain ? mainAnchor : nearAnchor;
+    if (e.shiftKey && anc !== null) {
+      const [a, b] = [Math.min(anc, idx), Math.max(anc, idx)];
+      if (!e.metaKey) set.clear();
+      for (let k = a; k <= b; k++) set.add(order[k]);
+    } else if (e.metaKey || e.ctrlKey) {
+      set.has(it.uuid) ? set.delete(it.uuid) : set.add(it.uuid);
+      anc = idx;
+    } else {
+      if (set.size === 1 && set.has(it.uuid)) set.clear(); else { set.clear(); set.add(it.uuid); }
+      anc = idx;
+    }
+    if (isMain) { mainAnchor = anc; focusIdx = idx; } else { nearAnchor = anc; }
+    if (document.activeElement) document.activeElement.blur();
+    if (!isMain) renderAlbumView(); else paintSelection();
+  };
+  c.ondblclick = () => { if (group === 'main') openPreview(idx); else openPreviewItem(it); };
+  return c;
+}
+
+function paintSelection() {
+  document.querySelectorAll('.cell').forEach(el => {
+    const s = el.dataset.g === 'main' ? mainSel : nearSel;
+    el.classList.toggle('sel', s.has(el.dataset.u));
+  });
+  const sb = $('#selBar');
+  if (!mainSel.size) { sb.style.display = 'none'; return; }
+  sb.style.display = 'flex'; sb.innerHTML = `<strong style="margin-right:6px">已選 ${mainSel.size} 筆</strong>`;
+  const mk = (txt, fn, cls='') => { const b = document.createElement('button'); b.textContent = txt; if (cls) b.className = cls; b.onclick = fn; sb.appendChild(b); };
+
+  if (mode === 'album') {
+    mk('移出此相簿', async () => {
+      await api('/api/events/proposal/action', { action:'remove_items', album_id:curAlbumId, uuids:[...mainSel] });
+      toast(`已移出 ${mainSel.size} 筆`);
+      await loadProposal(true); await openAlbum(curAlbumId);
+    });
+    mk('搬到其他相簿…', () => pickAlbumModal('把已選照片搬到哪本相簿？', async targetId => {
+      const us = [...mainSel];
+      await api('/api/events/proposal/action', { action:'remove_items', album_id:curAlbumId, uuids:us });
+      await api('/api/events/proposal/action', { action:'add_items', album_id:targetId, uuids:us });
+      toast(`已搬移 ${us.length} 筆`);
+      await loadProposal(true); await openAlbum(curAlbumId);
+    }));
+  } else {
+    mk('＋ 加入現有相簿…', () => pickAlbumModal('把已選照片加入哪本相簿？', async targetId => {
+      const us = [...mainSel];
+      await api('/api/events/proposal/action', { action:'add_items', album_id:targetId, uuids:us });
+      toast(`已加入 ${us.length} 筆`);
+      await loadProposal(true); await openUnassigned();
+    }), 'primary');
+    mk('✨ 建成新相簿…', () => createAlbumPrompt(PROP.folders[0]?.id, [...mainSel]));
+  }
+
+  mk('🗑 從圖庫刪除', async () => {
+    const us = [...mainSel];
+    if (!confirm(`確定從 Apple 照片圖庫刪除這 ${us.length} 筆？\n（會同步 iCloud，30 天內可在「最近刪除」救回）`)) return;
+    const r = await api('/api/events/delete_photos', { uuids: us });
+    if (r.ok) {
+      toast(`已刪除 ${r.deleted_count} 筆`);
+      await loadProposal(true);
+      if (mode === 'album') await openAlbum(curAlbumId); else await openUnassigned();
+    } else toast('刪除取消或失敗：' + r.error, true);
+  }, 'danger');
+  mk('取消選取', () => { mainSel.clear(); paintSelection(); });
+}
+
+function pickAlbumModal(title, onPick) {
+  const opts = allAlbumsFlat().filter(a => a.id !== curAlbumId)
+    .map(a => `<option value="${a.id}">${a.folder_name} / ${a.name} (${a.count})</option>`).join('');
+  openModal(title, `<select id="mAlbSel" style="width:100%;padding:8px">${opts}</select>`, [
+    { text: '取消' },
+    { text: '確定', cls: 'primary', onClick: () => onPick($('#mAlbSel').value) },
+  ]);
+}
+
+function mergeAlbumModal(srcAlb) {
+  const opts = allAlbumsFlat().filter(a => a.id !== srcAlb.id)
+    .map(a => `<option value="${a.id}">${a.folder_name} / ${a.name} (${a.count})</option>`).join('');
+  openModal(`將「${srcAlb.name}」合併到…`,
+    `<p style="color:var(--dim);margin-top:0">「${srcAlb.name}」內所有照片會併入目標相簿，並移除原相簿。</p><select id="mMergeSel" style="width:100%;padding:8px">${opts}</select>`,
+    [
+      { text: '取消' },
+      { text: '確認合併', cls: 'primary', onClick: async () => {
+        const tid = $('#mMergeSel').value;
+        await api('/api/events/proposal/action', { action:'merge_albums', album_id:srcAlb.id, target_album_id:tid });
+        toast('合併完成');
+        await loadProposal(true); await openAlbum(tid);
+      }},
+    ]);
+}
+
+function createAlbumPrompt(defaultFolderId, uuids) {
+  const fOpts = PROP.folders.map(f => `<option value="${f.id}" ${f.id===defaultFolderId?'selected':''}>${f.name}</option>`).join('');
+  openModal('建立新相簿', `
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <label>所屬檔案夾：<br><select id="cFold" style="width:100%;margin-top:4px">${fOpts}</select></label>
+      <label>相簿名稱：<br><input id="cName" type="text" placeholder="例如：2026.07 宜蘭二日遊" style="width:100%;margin-top:4px"></label>
+      ${uuids.length ? `<div style="color:var(--dim)">將立即加入已選的 ${uuids.length} 筆素材</div>` : ''}
+    </div>`, [
+    { text: '取消' },
+    { text: '建立', cls: 'primary', onClick: async () => {
+      const name = $('#cName').value.trim(); if (!name) return;
+      const r = await api('/api/events/proposal/action', { action:'create_album', folder_id:$('#cFold').value, name, uuids });
+      toast(`已建立「${name}」`);
+      await loadProposal(true); await openAlbum(r.album_id);
+    }},
+  ]);
+}
+
+async function showDryRun() {
+  const r = await api('/api/events/apply', { dry_run: true });
+  if (!r.ok) { toast(r.error, true); return; }
+  const rows = r.albums.map(a => `<tr><td style="padding:4px 8px;color:var(--dim)">${a.folder}</td><td style="padding:4px 8px">${a.album}</td><td style="padding:4px 8px;text-align:right">${a.count} 筆</td></tr>`).join('');
+  openModal('寫入預覽（Dry Run）', `
+    <p style="margin-top:0">根檔案夾：<strong>${r.root_folder || '（最外層）'}</strong><br>
+    共 <strong>${r.folders_count}</strong> 個檔案夾、<strong>${r.albums_count}</strong> 本相簿、<strong>${r.total_items}</strong> 筆素材。<br>
+    <span style="color:var(--dim)">※ 非破壞性操作：僅建立參照，不會複製檔案，也不會改動任何現有相簿。</span></p>
+    <table style="width:100%;border-collapse:collapse">${rows}</table>`,
+    [{ text: '關閉' }]);
+}
+$('#btnDryRun').onclick = showDryRun;
+
+async function applyAlbums(albumIds, label) {
+  const scope = label ? `這 1 本相簿「${label}」` : `全部 ${PROP.stats.approved_albums} 本已確認相簿`;
+  if (!confirm(`確定將 ${scope} 寫入 Apple 照片 App？\n根檔案夾：${PROP.root_folder || '（最外層）'}\n（非破壞性操作，不會刪除原圖或舊相簿）`)) return;
+  const btn = $('#btnApply'); btn.disabled = true; const oldTxt = btn.textContent; btn.textContent = '寫入 Apple 照片 App 中…';
+  try {
+    const r = await api('/api/events/apply', { dry_run: false, album_ids: albumIds || null });
+    if (r.ok) {
+      toast(`完成！新增 ${r.folders_created} 檔案夾、${r.albums_created} 相簿，加入 ${r.assets_added} 筆素材`);
+      await loadProposal(true);
+    } else toast('套用失敗：' + r.error, true);
+  } catch (e) { toast('錯誤：' + e.message, true); }
+  btn.textContent = oldTxt; btn.disabled = PROP.stats.approved_albums === 0;
+}
+$('#btnApply').onclick = () => applyAlbums(null, null);
+
+function openPreview(idx) {
+  if (idx < 0 || idx >= mainOrder.length) return;
+  focusIdx = idx;
+  openPreviewItem(mainMap[mainOrder[idx]], `${idx+1}/${mainOrder.length} · `);
+}
+function openPreviewItem(it, prefix='') {
+  $('#pimg').src = '/evthumb/l/' + it.uuid;
+  $('#pcap').textContent = `${prefix}${(it.taken_at||'').replace('T',' ').slice(0,16)} · ${it.place || 'NoGPS'} · [${it.event_hint}] ${it.scene}  （← → 切換 · S 選取 · 空白鍵關閉）`;
+  $('#preview').style.display = 'flex';
+}
+const pvOpen = () => $('#preview').style.display === 'flex';
+$('#preview').onclick = () => $('#preview').style.display = 'none';
+
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === ' ') {
+    e.preventDefault();
+    pvOpen() ? ($('#preview').style.display = 'none') : openPreview(focusIdx >= 0 ? focusIdx : 0);
+  } else if (pvOpen() && e.key === 'ArrowRight') openPreview(Math.min(focusIdx + 1, mainOrder.length - 1));
+  else if (pvOpen() && e.key === 'ArrowLeft') openPreview(Math.max(focusIdx - 1, 0));
+  else if (pvOpen() && (e.key === 's' || e.key === 'S')) {
+    const u = mainOrder[focusIdx];
+    mainSel.has(u) ? mainSel.delete(u) : mainSel.add(u);
+    paintSelection();
+  } else if (e.key === 'Escape') {
+    if ($('#modalBg').style.display === 'flex') $('#modalBg').style.display = 'none';
+    else if (pvOpen()) $('#preview').style.display = 'none';
+    else { mainSel.clear(); paintSelection(); }
+  }
+});
+
+loadProposal(false);
+</script>
+</body>
+</html>

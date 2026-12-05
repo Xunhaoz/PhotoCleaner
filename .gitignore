@@ -1,0 +1,19 @@
+# Runtime personal photo data (NEVER commit: contains thumbnails, sheets, UUIDs, GPS, logs)
+data/
+
+# Compiled macOS PhotoKit helper bundle (rebuild locally via ./build_helper.sh)
+bin/
+
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# macOS & editor noise
+.DS_Store
+.AppleDouble
+.LSOverride
+*.swp
+.vscode/
+.idea/

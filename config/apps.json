@@ -1,0 +1,15 @@
+{
+ "_note": "Canonical app names. Use exactly these spellings. New apps allowed if clearly identified (use the app's common English name). Use UNKNOWN if unsure. The app is the one ON SCREEN: a website open in Safari/Chrome is 'Safari'/'Chrome' (put the site in 'what'); Instagram DMs are 'Instagram'; lock screen / notification center is 'Lock Screen'; home screen is 'Home Screen'.",
+ "messaging": ["LINE", "Messenger", "WhatsApp", "Telegram", "Discord", "Slack", "WeChat", "Messages", "Microsoft Teams"],
+ "social": ["Instagram", "Facebook", "Threads", "X", "Dcard", "PTT", "Reddit", "TikTok", "Xiaohongshu", "LinkedIn", "Plurk", "Bilibili"],
+ "video_music": ["YouTube", "Netflix", "Disney+", "Spotify", "Apple Music", "KKBOX", "Twitch", "Apple TV"],
+ "browser_search": ["Safari", "Chrome", "Google Search", "Edge", "Firefox"],
+ "ai": ["ChatGPT", "Gemini", "Claude", "Perplexity", "Copilot"],
+ "maps_travel": ["Google Maps", "Apple Maps", "Uber", "Grab", "Airbnb", "Booking.com", "Agoda", "Trip.com", "Klook", "KKday", "THSR", "TR Railway", "Taipei Metro", "Skyscanner", "Airline App"],
+ "food_shopping": ["Uber Eats", "foodpanda", "Shopee", "momo", "PChome", "Amazon", "Taobao", "Carousell", "Ruten", "IKEA", "7-ELEVEN", "FamilyMart", "Costco", "Pinkoi"],
+ "finance": ["JKOPAY", "LINE Pay", "Apple Wallet", "Apple Pay", "PayPal", "Bank App", "Securities App", "Invoice App", "Credit Card App", "Easy Card"],
+ "productivity": ["Notes", "Reminders", "Calendar", "Mail", "Gmail", "Outlook", "Google Docs", "Google Sheets", "Google Drive", "Notion", "Obsidian", "Goodnotes", "Files", "Photos", "Camera", "Clock", "Calculator", "Weather", "Health", "Fitness", "Settings", "App Store", "Home Screen", "Lock Screen", "Control Center", "Notification", "Phone", "Contacts", "FaceTime", "Zoom", "Google Meet"],
+ "dev_work": ["VS Code", "Terminal", "GitHub", "Xcode", "Figma", "Jira", "Confluence", "Finder", "macOS Desktop", "Antigravity"],
+ "games": ["Game"],
+ "other": ["Banking OTP SMS", "UNKNOWN"]
+}
