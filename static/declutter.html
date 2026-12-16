@@ -1,0 +1,2268 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>智慧瘦身 — PhotoCleaner</title>
+<style>
+  :root {
+    --bg:#161618; --panel:#222226; --card:#2c2c30; --card2:#34343a; --line:#38383d;
+    --text:#f2f2f7; --dim:#8e8e93; --accent:#0a84ff; --ok:#30d158;
+    --warn:#ff9f0a; --danger:#ff453a; --shield:#30b0c7; --purple:#bf5af2;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; font:14px -apple-system,BlinkMacSystemFont,"PingFang TC",sans-serif;
+    background:var(--bg); color:var(--text); display:flex; height:100vh; overflow:hidden; user-select:none;
+  }
+
+  /* Sidebar */
+  #side { width:310px; background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; flex-shrink:0; }
+  .nav { display:flex; gap:4px; padding:10px 10px 8px; border-bottom:1px solid var(--line); flex-shrink:0; }
+  .nav a { flex:1; text-align:center; padding:6px 4px; border-radius:6px; text-decoration:none; color:var(--dim); font-size:12px; font-weight:600; white-space:nowrap; }
+  .nav a.on { background:var(--accent); color:#fff; }
+  .nav a:hover:not(.on) { background:var(--card); color:var(--text); }
+
+  #savingsCard {
+    margin:10px 10px 6px; padding:10px 12px; border-radius:10px;
+    background:linear-gradient(180deg,#29292f 0%,#232328 100%); border:1px solid var(--line);
+    display:flex; flex-direction:column; gap:7px; flex-shrink:0;
+  }
+  .sav-head { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+  .sav-title { font-size:12px; font-weight:700; color:#d1d1d6; }
+  .mode-pill { font-size:10px; font-weight:700; padding:2px 6px; border-radius:99px; background:rgba(10,132,255,.2); color:#64b5ff; }
+  .mode-pill.heur { background:rgba(255,159,10,.2); color:var(--warn); }
+  .sav-big { display:flex; align-items:baseline; justify-content:space-between; gap:6px; }
+  .sav-gb { font-size:20px; font-weight:800; color:var(--ok); font-variant-numeric:tabular-nums; }
+  .sav-gb.zero { color:var(--dim); }
+  .sav-sub { font-size:11px; color:var(--dim); font-variant-numeric:tabular-nums; }
+  .sav-bar-track { height:6px; border-radius:99px; background:#141416; overflow:hidden; display:flex; }
+  .sav-bar-trash { background:linear-gradient(90deg,var(--danger),var(--warn)); height:100%; transition:width .25s ease; }
+  .sav-bar-stack { background:rgba(10,132,255,.45); height:100%; transition:width .25s ease; }
+  .sav-meta { display:flex; justify-content:space-between; font-size:11px; color:var(--dim); font-variant-numeric:tabular-nums; }
+  .sav-meta .sh { color:var(--shield); font-weight:600; }
+
+  #queues { flex:1; overflow-y:auto; padding:4px 0 18px; }
+  .q-sec {
+    padding:10px 12px 4px; font-size:11px; font-weight:700; color:var(--dim);
+    letter-spacing:.4px; display:flex; align-items:center; justify-content:space-between;
+  }
+  .q-sec.coll { cursor:pointer; }
+  .q-sec.coll:hover { color:var(--text); }
+  .q-row {
+    display:flex; align-items:center; gap:7px; padding:7px 12px; cursor:pointer;
+    font-size:13px; border-left:3px solid transparent; transition:background .1s;
+  }
+  .q-row:hover { background:#2d2d33; }
+  .q-row.on { background:rgba(10,132,255,.22); border-left-color:var(--accent); }
+  .q-row .q-ico { width:18px; text-align:center; flex-shrink:0; font-size:14px; }
+  .q-row .q-lbl { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .q-row .q-meta { display:flex; align-items:center; gap:5px; flex-shrink:0; font-size:11px; color:var(--dim); font-variant-numeric:tabular-nums; }
+  .q-badge { font-size:10px; font-weight:700; padding:1px 5px; border-radius:99px; font-variant-numeric:tabular-nums; }
+  .q-badge.trash { background:rgba(255,69,58,.24); color:#ff6961; }
+  .q-badge.ok { background:rgba(48,209,88,.22); color:var(--ok); }
+  .q-badge.shield { background:rgba(48,176,199,.22); color:var(--shield); }
+  .q-badge.accent { background:rgba(10,132,255,.24); color:#64b5ff; }
+
+  /* Main Container */
+  #main { flex:1; display:flex; flex-direction:column; min-width:0; position:relative; }
+
+  /* Top Memory Shield Bar + Expandable Drawer */
+  #shieldBar {
+    display:flex; align-items:center; gap:8px; padding:8px 16px;
+    background:#1a2529; border-bottom:1px solid #26424a; flex-shrink:0; flex-wrap:wrap;
+  }
+  .sh-title { font-size:12px; font-weight:700; color:var(--shield); display:flex; align-items:center; gap:5px; white-space:nowrap; }
+  .sh-pills { flex:1; display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:120px; }
+  .sh-pill {
+    display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:99px;
+    font-size:11px; font-weight:600; background:rgba(48,176,199,.18); border:1px solid rgba(48,176,199,.38); color:#8de2f0;
+  }
+  .sh-pill.hard { background:rgba(255,159,10,.16); border-color:rgba(255,159,10,.4); color:#ffd082; }
+  .sh-pill .x { cursor:pointer; opacity:.7; font-weight:700; padding:0 2px; }
+  .sh-pill .x:hover { opacity:1; color:#fff; }
+
+  #shieldDrawer {
+    display:none; background:#1c2124; border-bottom:1px solid #2d4c55;
+    padding:12px 16px 14px; flex-shrink:0; max-height:46vh; overflow-y:auto;
+  }
+  #shieldDrawer.open { display:block; }
+  .dr-tabs { display:flex; gap:6px; margin-bottom:12px; border-bottom:1px solid var(--line); padding-bottom:8px; }
+  .dr-tab {
+    background:transparent; border:1px solid transparent; color:var(--dim);
+    padding:5px 12px; border-radius:7px; font-size:13px; font-weight:600; cursor:pointer;
+  }
+  .dr-tab:hover { background:var(--card); color:var(--text); }
+  .dr-tab.on { background:rgba(48,176,199,.22); border-color:rgba(48,176,199,.5); color:#8de2f0; }
+
+  .rule-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(310px,1fr)); gap:8px; }
+  .rule-card {
+    display:flex; align-items:flex-start; gap:10px; padding:9px 11px; border-radius:8px;
+    background:var(--panel); border:1px solid var(--line); cursor:pointer;
+  }
+  .rule-card:hover { border-color:#4c4c54; }
+  .rule-card.on { border-color:rgba(48,176,199,.6); background:rgba(48,176,199,.08); }
+  .rule-card input[type=checkbox] { accent-color:var(--shield); width:16px; height:16px; margin-top:2px; cursor:pointer; flex-shrink:0; }
+  .rule-card .rc-t { font-size:13px; font-weight:600; color:var(--text); }
+  .rule-card .rc-d { font-size:11px; color:var(--dim); margin-top:2px; line-height:1.4; }
+
+  .people-grid { display:flex; flex-wrap:wrap; gap:10px; }
+  .person-card {
+    width:96px; padding:8px 6px; border-radius:10px; background:var(--panel); border:2px solid transparent;
+    display:flex; flex-direction:column; align-items:center; gap:5px; cursor:pointer; position:relative;
+    transition:border-color .12s, background .12s;
+  }
+  .person-card:hover { background:var(--card); }
+  .person-card.on { border-color:var(--shield); background:rgba(48,176,199,.14); }
+  .person-card.on::after {
+    content:"🛡️"; position:absolute; top:4px; right:4px; font-size:12px;
+  }
+  .av-wrap {
+    width:52px; height:52px; border-radius:50%; overflow:hidden; position:relative;
+    background:#333842; display:flex; align-items:center; justify-content:center; flex-shrink:0;
+    border:2px solid rgba(255,255,255,.1);
+  }
+  .person-card.on .av-wrap { border-color:var(--shield); }
+  .av-wrap img { width:100%; height:100%; object-fit:cover; display:block; position:relative; z-index:2; }
+  .av-fb {
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:17px; font-weight:700; color:#fff; z-index:1;
+  }
+  .person-name { font-size:12px; font-weight:600; text-align:center; width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .person-cnt { font-size:11px; color:var(--dim); font-variant-numeric:tabular-nums; }
+
+  .opt-group { margin-bottom:12px; }
+  .opt-group h4 { margin:0 0 6px; font-size:12px; color:#d1d1d6; font-weight:700; }
+  .pill-wrap { display:flex; flex-wrap:wrap; gap:6px; }
+  .toggle-pill {
+    padding:4px 10px; border-radius:99px; font-size:12px; cursor:pointer;
+    background:var(--panel); border:1px solid var(--line); color:#d1d1d6;
+  }
+  .toggle-pill:hover { background:var(--card); color:#fff; }
+  .toggle-pill.on { background:rgba(48,176,199,.24); border-color:var(--shield); color:#fff; font-weight:600; }
+  .custom-row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:6px; }
+
+  /* View Top Toolbar */
+  #top { padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); display:flex; flex-direction:column; gap:8px; flex-shrink:0; }
+  .top-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  #viewTitle { margin:0; font-size:17px; font-weight:700; flex:1; min-width:160px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sub-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px; color:var(--dim); }
+
+  /* Controls */
+  button, select, input[type=text], input[type=date] {
+    background:var(--card); color:var(--text); border:1px solid var(--line);
+    border-radius:6px; padding:5px 10px; font:inherit; font-size:13px; cursor:pointer;
+  }
+  input[type=text], input[type=date] { cursor:text; background:var(--bg); }
+  button:hover:not(:disabled) { background:#3a3a42; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.primary:hover:not(:disabled) { background:#1e8fff; }
+  button.ok { background:var(--ok); border-color:var(--ok); color:#000; font-weight:700; }
+  button.ok:hover:not(:disabled) { background:#40df68; }
+  button.danger { background:var(--danger); border-color:var(--danger); color:#fff; font-weight:600; }
+  button.danger:hover:not(:disabled) { background:#ff5a50; }
+  button.warn { background:var(--warn); border-color:var(--warn); color:#000; font-weight:700; }
+  button.shield-btn { background:rgba(48,176,199,.18); border-color:rgba(48,176,199,.5); color:#8de2f0; font-weight:600; }
+  button.shield-btn:hover:not(:disabled) { background:rgba(48,176,199,.3); }
+  button.chip { padding:3px 10px; font-size:12px; border-radius:99px; }
+  button.chip.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button:disabled { opacity:.4; cursor:default; }
+  label.chk { display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#d1d1d6; cursor:pointer; user-select:none; }
+  label.chk input { accent-color:var(--accent); cursor:pointer; margin:0; }
+
+  /* Segmented Dual Click Mode Switch */
+  .seg { display:inline-flex; background:var(--bg); border:1px solid var(--line); border-radius:7px; padding:2px; gap:2px; }
+  .seg button { border:0; background:transparent; color:var(--dim); padding:4px 10px; font-size:12px; font-weight:600; border-radius:5px; }
+  .seg button.on { background:var(--accent); color:#fff; }
+  .seg button.on.rescue { background:var(--warn); color:#000; }
+
+  /* Rescue Mode CTA Banner */
+  #rescueBanner {
+    display:none; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+    padding:8px 16px; background:rgba(255,69,58,.12); border-bottom:1px solid rgba(255,69,58,.35); flex-shrink:0;
+  }
+  #rescueBanner .rb-txt { font-size:13px; color:#ffd4d2; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+
+  /* Main Scroll Content */
+  #content { flex:1; overflow-y:auto; padding:14px 16px 28px; }
+
+  /* Not-ready onboarding */
+  .onboard-wrap { max-width:640px; margin:48px auto; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:28px; }
+  .onboard-wrap h2 { margin:0 0 10px; font-size:20px; }
+  .onboard-wrap p { color:#c7c7cc; line-height:1.6; margin:8px 0; }
+  .onboard-wrap pre {
+    background:#111113; border:1px solid var(--line); border-radius:8px; padding:12px 14px;
+    overflow-x:auto; font-size:12px; line-height:1.6; color:#9cdcfe; user-select:text;
+  }
+
+  /* Stacks View */
+  .stack-list { display:flex; flex-direction:column; gap:14px; }
+  .stack-card {
+    background:var(--panel); border:1px solid var(--line); border-radius:11px; overflow:hidden;
+  }
+  .stack-head {
+    display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+    padding:9px 12px; background:#26262b; border-bottom:1px solid var(--line);
+  }
+  .stack-meta { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; }
+  .kind-pill { font-size:11px; font-weight:700; padding:2px 8px; border-radius:99px; }
+  .kind-pill.exact_duplicate { background:rgba(255,69,58,.24); color:#ff7b73; }
+  .kind-pill.burst { background:rgba(191,90,242,.24); color:#d896ff; }
+  .kind-pill.retake { background:rgba(10,132,255,.24); color:#64b5ff; }
+  .stack-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .stack-actions button { padding:4px 9px; font-size:12px; }
+
+  .stack-members { display:flex; gap:10px; overflow-x:auto; padding:11px 12px; }
+  .smem {
+    width:196px; flex-shrink:0; border-radius:9px; background:var(--bg);
+    border:2px solid var(--line); overflow:hidden; cursor:pointer; display:flex; flex-direction:column;
+    transition:transform .1s, border-color .12s;
+  }
+  .smem:hover { transform:translateY(-1px); border-color:#5a5a64; }
+  .smem.st-keep { border-color:var(--ok); }
+  .smem.st-trash { border-color:var(--danger); }
+  .smem.st-trash .smem-img img { opacity:.55; }
+  .smem-img { position:relative; height:148px; background:#0d0d0f; overflow:hidden; }
+  .smem-img img { width:100%; height:100%; object-fit:cover; display:block; }
+  .smem-body { padding:7px 8px; display:flex; flex-direction:column; gap:4px; font-size:11px; }
+  .smem-row { display:flex; justify-content:space-between; color:#d1d1d6; font-variant-numeric:tabular-nums; }
+  .smem-dim { color:var(--dim); }
+  .diff-tags { display:flex; flex-wrap:wrap; gap:4px; margin-top:2px; }
+  .diff-tag { font-size:10px; padding:1px 5px; border-radius:4px; background:rgba(255,159,10,.18); color:#ffc266; }
+
+  /* Photo Grid View */
+  .cells { display:flex; flex-wrap:wrap; gap:9px; }
+  .cell {
+    position:relative; width:178px; height:228px; border-radius:8px; overflow:hidden;
+    cursor:pointer; outline:3px solid transparent; background:#111; display:flex; flex-direction:column;
+    border:1px solid var(--line); transition:outline-color .1s, border-color .1s;
+  }
+  .cell:hover { border-color:#5a5a64; }
+  .cell .imgwrap { flex:1; min-height:0; position:relative; background:#0d0d0f; overflow:hidden; }
+  .cell .imgwrap img { width:100%; height:100%; object-fit:cover; display:block; }
+  .cell .cap { padding:5px 7px; background:#202024; display:flex; flex-direction:column; gap:2px; }
+  .cell .cap1 { font-size:11px; color:#d1d1d6; display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; }
+  .cell .cap2 { font-size:11px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  .cell.pre-trash { border:2px dashed rgba(255,69,58,.75); }
+  .cell.pre-trash .imgwrap::after { content:""; position:absolute; inset:0; background:rgba(255,69,58,.12); pointer-events:none; }
+  .cell.st-trash { border:2px solid var(--danger); }
+  .cell.st-trash .imgwrap img { opacity:.52; }
+  .cell.st-keep { border:2px solid var(--ok); }
+  .cell.st-shielded { border-color:rgba(48,176,199,.6); }
+
+  .cell.sel { outline-color:var(--accent); }
+  .cell.sel::after {
+    content:"✓"; position:absolute; top:6px; right:6px; width:22px; height:22px; border-radius:50%;
+    background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:13px; box-shadow:0 1px 4px rgba(0,0,0,.6); z-index:4;
+  }
+  .cell.sel .imgwrap img { opacity:.76; }
+
+  /* Overlays / Badges */
+  .b-tl { position:absolute; left:5px; top:5px; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; z-index:3; box-shadow:0 1px 4px rgba(0,0,0,.5); }
+  .b-tl.keep { background:var(--ok); color:#000; }
+  .b-tl.trash { background:var(--danger); color:#fff; }
+  .b-tl.pre { background:rgba(255,69,58,.82); color:#fff; }
+  .b-tl.sug { background:rgba(255,159,10,.88); color:#000; }
+
+  .b-tr { position:absolute; right:5px; top:5px; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; z-index:3; box-shadow:0 1px 4px rgba(0,0,0,.5); }
+  .b-tr.shield { background:var(--shield); color:#000; }
+  .b-tr.hard { background:#ff9f0a; color:#000; }
+  .b-tr.score { background:rgba(0,0,0,.76); color:#f2f2f7; }
+
+  .b-br { position:absolute; right:5px; bottom:5px; font-size:10px; font-weight:700; padding:1px 5px; border-radius:4px; background:rgba(0,0,0,.78); color:#ffd60a; z-index:3; }
+  .b-bl { position:absolute; left:5px; bottom:5px; font-size:10px; font-weight:700; padding:1px 5px; border-radius:4px; background:rgba(0,0,0,.78); color:#64b5ff; z-index:3; }
+
+  .load-more-wrap { display:flex; justify-content:center; padding:18px 0 6px; }
+  .empty-state { text-align:center; padding:56px 20px; color:var(--dim); font-size:14px; line-height:1.7; }
+
+  /* Contextual Selection Bar (Pick Mode) */
+  #selBar {
+    display:none; align-items:center; gap:8px; flex-wrap:wrap;
+    padding:8px 16px; background:#1c2838; border-top:1px solid #2b4a70; flex-shrink:0;
+  }
+
+  /* Sticky Bottom Action Bar */
+  #bottomBar {
+    display:flex; align-items:center; gap:10px; padding:10px 16px;
+    background:#1c1c20; border-top:1px solid var(--line); flex-shrink:0; flex-wrap:wrap;
+  }
+  #bottomBar .bar-info { flex:1; font-size:13px; color:#d1d1d6; min-width:160px; }
+  #bottomBar .bar-hint { font-size:11px; color:var(--dim); margin-top:2px; }
+
+  /* Single-Photo Lightbox */
+  #lightbox {
+    position:fixed; inset:0; background:rgba(0,0,0,.94); display:none;
+    flex-direction:column; align-items:center; justify-content:center; z-index:25; padding:16px;
+  }
+  #lightbox.open { display:flex; }
+  #lbImg { max-height:74vh; max-width:92vw; border-radius:6px; object-fit:contain; }
+  #lbInfo { margin-top:10px; max-width:90vw; text-align:center; font-size:13px; color:#e5e5ea; line-height:1.5; }
+  #lbActions { margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+
+  /* Split-Compare Lightbox */
+  #splitBox {
+    position:fixed; inset:0; background:rgba(10,10,12,.96); display:none;
+    flex-direction:column; z-index:30; padding:14px 18px;
+  }
+  #splitBox.open { display:flex; }
+  .sp-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--line); }
+  .sp-panes { flex:1; min-height:0; display:grid; grid-template-columns:1fr 1fr; gap:14px; padding:12px 0; }
+  .sp-pane {
+    background:#19191d; border:2px solid var(--line); border-radius:10px;
+    display:flex; flex-direction:column; overflow:hidden; min-height:0;
+  }
+  .sp-pane.best { border-color:var(--ok); }
+  .sp-pane.trash { border-color:var(--danger); }
+  .sp-pane-head { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:#232329; font-size:13px; font-weight:700; }
+  .sp-pane-img { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; background:#09090b; overflow:hidden; }
+  .sp-pane-img img { max-width:100%; max-height:100%; object-fit:contain; }
+  .sp-pane-meta { padding:9px 12px; font-size:12px; color:#d1d1d6; border-top:1px solid var(--line); display:flex; flex-wrap:wrap; gap:10px; background:#1f1f24; }
+  .sp-foot { display:flex; align-items:center; justify-content:center; gap:10px; padding-top:10px; border-top:1px solid var(--line); flex-wrap:wrap; }
+
+  /* Modal */
+  #modalBg { position:fixed; inset:0; background:rgba(0,0,0,.74); display:none; align-items:center; justify-content:center; z-index:40; }
+  #modalBg.open { display:flex; }
+  #modal {
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    width:580px; max-width:94vw; max-height:84vh; display:flex; flex-direction:column; padding:18px;
+  }
+  #modal h3 { margin:0 0 12px; font-size:17px; }
+  #modalBody { flex:1; overflow-y:auto; font-size:13px; line-height:1.6; }
+  #modalFoot { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+  .safe-check {
+    padding:9px 12px; border-radius:8px; font-weight:700; margin:10px 0;
+    background:rgba(48,209,88,.14); border:1px solid rgba(48,209,88,.45); color:#6ef08f;
+  }
+  .safe-check.warn { background:rgba(255,159,10,.15); border-color:rgba(255,159,10,.5); color:#ffd082; }
+  .modal-table { width:100%; border-collapse:collapse; margin-top:8px; font-size:13px; }
+  .modal-table th, .modal-table td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; }
+  .modal-table td.num, .modal-table th.num { text-align:right; font-variant-numeric:tabular-nums; }
+
+  /* Toast */
+  #toast {
+    position:fixed; top:14px; left:50%; transform:translateX(-50%);
+    background:var(--ok); color:#000; padding:8px 16px; border-radius:8px;
+    display:none; z-index:50; font-weight:700; box-shadow:0 4px 18px rgba(0,0,0,.55);
+    max-width:86vw; text-align:center;
+  }
+  #toast.err { background:var(--danger); color:#fff; }
+  #toast.info { background:var(--shield); color:#000; }
+</style>
+</head>
+<body>
+
+<div id="side">
+  <div class="nav">
+    <a href="/">📱 截圖清理</a>
+    <a href="/events">🗂️ 活動相簿</a>
+    <a href="/declutter" class="on">🧹 智慧瘦身</a>
+  </div>
+  <div id="savingsCard">
+    <div class="sav-head">
+      <span class="sav-title">💾 空間瘦身概況</span>
+      <span class="mode-pill" id="modePill">載入中</span>
+    </div>
+    <div class="sav-big">
+      <span class="sav-gb zero" id="savTrashGb">0.00 GB</span>
+      <span class="sav-sub" id="savTrashCnt">待刪 0 張</span>
+    </div>
+    <div class="sav-bar-track" title="紅色：已加入待刪箱 · 藍色：重複/連拍潛在可釋放">
+      <div class="sav-bar-trash" id="savBarTrash" style="width:0%"></div>
+      <div class="sav-bar-stack" id="savBarStack" style="width:0%"></div>
+    </div>
+    <div class="sav-meta">
+      <span id="savActive">總計 0 張</span>
+      <span class="sh" id="savShield">🛡️ 0 受保護</span>
+    </div>
+  </div>
+  <div id="queues"></div>
+</div>
+
+<div id="main">
+  <div id="shieldBar">
+    <div class="sh-title">🛡️ 回憶護盾 <span id="shCount" style="opacity:.85"></span></div>
+    <div class="sh-pills" id="shPills"></div>
+    <button class="shield-btn" id="btnShieldDrawer">🛡️ 管理回憶護盾</button>
+  </div>
+  <div id="shieldDrawer"></div>
+
+  <div id="top">
+    <div class="top-row">
+      <h2 id="viewTitle">載入中…</h2>
+      <div id="topRight" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"></div>
+    </div>
+    <div class="sub-row" id="subRow1"></div>
+    <div class="sub-row" id="subRow2" style="display:none"></div>
+  </div>
+
+  <div id="rescueBanner">
+    <div class="rb-txt" id="rescueTxt"></div>
+    <button class="danger" id="btnRescueStage"></button>
+  </div>
+
+  <div id="content"></div>
+
+  <div id="selBar"></div>
+
+  <div id="bottomBar">
+    <button id="btnUndo" disabled title="復原上一步決定 (Z)">↩ 復原 (Z)</button>
+    <div class="bar-info">
+      <div id="barSummary">載入中…</div>
+      <div class="bar-hint" id="barHint">M 切換反選/點選模式 · 空白鍵放大 · Z 復原 · 所有刪除均先進待刪暫存箱</div>
+    </div>
+    <button id="btnViewTrash">🧺 檢視待刪箱</button>
+    <button class="danger" id="btnCommitTrash" disabled>🗑 確認刪除待刪箱 (0 張 · 0.00 GB)</button>
+  </div>
+</div>
+
+<div id="lightbox">
+  <img id="lbImg" alt="">
+  <div id="lbInfo"></div>
+  <div id="lbActions"></div>
+</div>
+
+<div id="splitBox">
+  <div class="sp-head">
+    <div id="spTitle" style="font-weight:700;font-size:15px"></div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="font-size:12px;color:var(--dim)">← / → 切換候選 · K 保留 · D 進待刪 · B 設為最佳 · Esc 關閉</span>
+      <button id="spClose">✕ 關閉</button>
+    </div>
+  </div>
+  <div class="sp-panes" id="spPanes"></div>
+  <div class="sp-foot" id="spFoot"></div>
+</div>
+
+<div id="modalBg">
+  <div id="modal">
+    <h3 id="modalTitle"></h3>
+    <div id="modalBody"></div>
+    <div id="modalFoot"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+}[c]));
+
+function fmtBytes(b) {
+  const n = Number(b || 0);
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + ' GB';
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + ' MB';
+  if (n >= 1e3) return (n / 1e3).toFixed(0) + ' KB';
+  return n + ' B';
+}
+function fmtGb(b) {
+  const n = Number(b || 0);
+  return n >= 1e8 ? (n / 1e9).toFixed(2) + ' GB' : (n / 1e6).toFixed(1) + ' MB';
+}
+function fmtDur(sec) {
+  const s = Math.max(0, Math.round(Number(sec || 0)));
+  if (s >= 60) return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+  return s + 's';
+}
+function avatarColor(str) {
+  let h = 0;
+  for (let i = 0; i < (str || '').length; i++) h = (h * 31 + str.charCodeAt(i)) % 360;
+  return `hsl(${h}, 48%, 38%)`;
+}
+function initials(name) {
+  const s = (name || '?').trim();
+  return s.slice(0, 2);
+}
+function skippedCount(v) {
+  return Array.isArray(v) ? v.length : Number(v || 0);
+}
+
+let OV = null; // overview response
+let activeNav = { type: 'stacks', id: '' }; // type: 'stacks'|'bucket'|'source'|'trash'|'kept'|'shielded'
+let sourcesExpanded = false;
+let shieldDrawerOpen = false;
+let shieldTab = 'auto'; // 'auto' | 'people' | 'rules'
+let peopleQuery = '';
+
+// Stacks state
+let stackFilter = { kind: 'all', only_pending: false, hide_shielded: false, sort: 'savings' };
+let stackItems = [];
+let stackTotal = 0;
+let stackReclaimable = 0;
+const STACK_LIMIT = 50;
+
+// Grid state
+let gridState = {
+  view: 'bucket', bucket: '', sub_tag: '', source: '', person: '', topic: '',
+  show_shielded: false, sort: 'score', q: '', min_score: 0, video_only: false,
+};
+let clickMode = 'pick'; // 'rescue' | 'pick'
+let gridItems = [];
+let gridMap = {};
+let gridTotalMatched = 0;
+let gridTotalBytes = 0;
+let gridShieldHidden = 0;
+let gridSubTags = [];
+const GRID_LIMIT = 200;
+
+// Selection & Focus
+let sel = new Set();
+let selAnchor = null;
+let focusIdx = -1;
+
+// Multi-step undo stack: [{label, previous, fromStack}]
+let undoStack = [];
+
+// Lightboxes
+let lbIdx = -1;
+let splitState = null; // {stackId, bestUuid, candUuids, candIdx}
+
+const KIND_LABELS = {
+  exact_duplicate: '完全重複',
+  burst: '連拍',
+  retake: '相似重拍',
+};
+
+function toast(msg, kind = 'ok') {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = kind === 'err' ? 'err' : (kind === 'info' ? 'info' : '');
+  t.style.display = 'block';
+  clearTimeout(t._h);
+  t._h = setTimeout(() => { t.style.display = 'none'; }, kind === 'err' ? 5500 : 3000);
+}
+
+async function api(url, body) {
+  const opt = body !== undefined
+    ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+    : {};
+  const r = await fetch(url, opt);
+  let d = {};
+  try { d = await r.json(); } catch (_) {}
+  if (!r.ok) throw new Error(d.detail || d.error || r.statusText || 'Request failed');
+  return d;
+}
+
+function openModal(title, bodyHtml, buttons) {
+  $('#modalTitle').textContent = title;
+  $('#modalBody').innerHTML = bodyHtml;
+  const foot = $('#modalFoot');
+  foot.innerHTML = '';
+  for (const b of buttons) {
+    const btn = document.createElement('button');
+    btn.textContent = b.text;
+    if (b.cls) btn.className = b.cls;
+    if (b.disabled) btn.disabled = true;
+    btn.onclick = () => {
+      if (b.close !== false) closeModal();
+      if (b.onClick) b.onClick(btn);
+    };
+    foot.appendChild(btn);
+  }
+  $('#modalBg').classList.add('open');
+}
+function closeModal() { $('#modalBg').classList.remove('open'); }
+$('#modalBg').addEventListener('click', e => { if (e.target.id === 'modalBg') closeModal(); });
+
+function pushUndo(label, previous, fromStack = false) {
+  if (!previous || typeof previous !== 'object' || Object.keys(previous).length === 0) return;
+  undoStack.push({ label, previous, fromStack });
+  if (undoStack.length > 50) undoStack.shift();
+  paintBottomBar();
+}
+
+// ==================== OVERVIEW & SIDEBAR ====================
+async function loadOverview(autoOpen = false) {
+  try {
+    OV = await api('/api/declutter/overview');
+  } catch (e) {
+    toast('載入失敗：' + e.message, 'err');
+    return;
+  }
+
+  if (!OV || !OV.ready) {
+    renderNotReady();
+    return;
+  }
+
+  $('#shieldBar').style.display = 'flex';
+  $('#bottomBar').style.display = 'flex';
+  $('#top').style.display = 'flex';
+
+  renderSavingsCard();
+  renderSidebarQueues();
+  renderShieldBar();
+  if (shieldDrawerOpen) renderShieldDrawer();
+  paintBottomBar();
+
+  if (autoOpen) {
+    if ((OV.stats?.stacks_count || 0) > 0) {
+      await openStacksView();
+    } else {
+      const firstBucket = (OV.buckets || []).find(b => b.count > 0) || (OV.buckets || [])[0];
+      if (firstBucket) await openBucketView(firstBucket.id);
+      else await openStacksView();
+    }
+  }
+}
+
+function renderNotReady() {
+  $('#modePill').textContent = '尚未建立';
+  $('#modePill').className = 'mode-pill heur';
+  $('#savTrashGb').textContent = '0.00 GB';
+  $('#savTrashCnt').textContent = '待刪 0 張';
+  $('#savActive').textContent = '尚無掃描資料';
+  $('#savShield').textContent = '🛡️ 0 受保護';
+  $('#queues').innerHTML = '';
+  $('#shieldBar').style.display = 'none';
+  $('#shieldDrawer').classList.remove('open');
+  $('#top').style.display = 'none';
+  $('#rescueBanner').style.display = 'none';
+  $('#selBar').style.display = 'none';
+  $('#bottomBar').style.display = 'none';
+
+  $('#content').innerHTML = `
+    <div class="onboard-wrap">
+      <h2>🧹 尚未建立「智慧瘦身」分析資料</h2>
+      <p>系統目前找不到 <code>data/declutter/triage.json</code>。請先透過 Antigravity 執行 <strong>photo-declutter</strong> 技能，或在終端機執行下方流程建立分析結果：</p>
+      <pre>uv run scripts/declutter/1_inventory.py
+uv run scripts/declutter/2_thumbs_dedupe.py --thumbs --dedupe --per 16 --smart-skip
+uv run scripts/declutter/4_build_plan.py --heuristic-only</pre>
+      <p style="font-size:12px;color:var(--dim)">※ 以上步驟完全唯讀，不會改動或刪除您的 Apple 照片圖庫。完成後即可在此檢視重複連拍、套用回憶護盾並安全瘦身。</p>
+      <div style="margin-top:16px">
+        <button class="primary" id="btnRecheck">🔄 重新檢查</button>
+      </div>
+    </div>`;
+  $('#btnRecheck').onclick = () => loadOverview(true);
+}
+
+function renderSavingsCard() {
+  const s = OV.stats || {};
+  const isVision = OV.mode === 'vision';
+  $('#modePill').textContent = isVision ? '✨ AI 視覺分類' : '⚡ 快速啟發模式';
+  $('#modePill').className = 'mode-pill' + (isVision ? '' : ' heur');
+
+  const trashB = s.trash_bytes || 0;
+  const trashC = s.trash_count || 0;
+  const totalB = Math.max(1, s.total_bytes || 1);
+  const stackB = s.stacks_reclaimable_bytes || 0;
+
+  $('#savTrashGb').textContent = fmtGb(trashB);
+  $('#savTrashGb').className = 'sav-gb' + (trashB > 0 ? '' : ' zero');
+  $('#savTrashCnt').textContent = `待刪 ${trashC} 張`;
+
+  const trashPct = Math.min(100, (trashB / totalB) * 100);
+  const stackPct = Math.min(100 - trashPct, (stackB / totalB) * 100);
+  $('#savBarTrash').style.width = trashPct.toFixed(1) + '%';
+  $('#savBarStack').style.width = stackPct.toFixed(1) + '%';
+
+  const delTxt = s.deleted_count ? ` · 已刪 ${s.deleted_count}` : '';
+  $('#savActive').textContent = `共 ${s.total_active || 0} 張 · ${fmtGb(s.total_bytes || 0)}${delTxt}`;
+  $('#savShield').textContent = `🛡️ ${s.shielded_count || 0} 受保護`;
+}
+
+function renderSidebarQueues() {
+  const q = $('#queues');
+  q.innerHTML = '';
+  const s = OV.stats || {};
+
+  const addSec = (title, extra, onClick) => {
+    const d = document.createElement('div');
+    d.className = 'q-sec' + (onClick ? ' coll' : '');
+    d.innerHTML = `<span>${esc(title)}</span><span>${esc(extra || '')}</span>`;
+    if (onClick) d.onclick = onClick;
+    q.appendChild(d);
+  };
+
+  const addRow = (ico, lbl, metaHtml, isOn, onClick) => {
+    const r = document.createElement('div');
+    r.className = 'q-row' + (isOn ? ' on' : '');
+    r.innerHTML = `<span class="q-ico">${esc(ico)}</span><span class="q-lbl">${esc(lbl)}</span><span class="q-meta">${metaHtml}</span>`;
+    r.onclick = onClick;
+    q.appendChild(r);
+  };
+
+  // Priority: Stacks
+  addSec('⚡ 優先瘦身');
+  const stCnt = s.stacks_count || 0;
+  const stSav = s.stacks_reclaimable_bytes || 0;
+  addRow(
+    '👯',
+    '重複與連拍精選',
+    `${stSav ? `<span class="q-badge accent">${esc(fmtGb(stSav))}</span>` : ''}<span>${stCnt} 組</span>`,
+    activeNav.type === 'stacks',
+    () => openStacksView()
+  );
+
+  // 8 Smart Buckets
+  addSec('📦 智慧分類桶', `${(OV.buckets || []).length} 類`);
+  for (const b of (OV.buckets || [])) {
+    const badges = [];
+    if (b.trash_count > 0) badges.push(`<span class="q-badge trash" title="此分類中已加入待刪箱">🗑${b.trash_count}</span>`);
+    const cnt = b.unshielded_count !== undefined ? b.unshielded_count : b.count;
+    const sz = b.unshielded_bytes !== undefined ? b.unshielded_bytes : b.bytes;
+    badges.push(`<span title="未受保護 ${cnt} / 總計 ${b.count}">${cnt} · ${esc(fmtBytes(sz))}</span>`);
+    addRow(
+      b.icon || '📁',
+      b.label || b.id,
+      badges.join(''),
+      activeNav.type === 'bucket' && activeNav.id === b.id,
+      () => openBucketView(b.id)
+    );
+  }
+
+  // Collapsible Import Sources
+  const srcs = OV.sources || [];
+  addSec(
+    `${sourcesExpanded ? '▾' : '▸'} 📥 匯入來源`,
+    `${srcs.length}`,
+    () => { sourcesExpanded = !sourcesExpanded; renderSidebarQueues(); }
+  );
+  if (sourcesExpanded) {
+    if (!srcs.length) {
+      const em = document.createElement('div');
+      em.style.cssText = 'padding:4px 16px 8px;font-size:12px;color:var(--dim)';
+      em.textContent = '無外部匯入來源';
+      q.appendChild(em);
+    } else {
+      for (const src of srcs) {
+        const cnt = src.unshielded_count !== undefined ? src.unshielded_count : src.count;
+        addRow(
+          '📲',
+          src.source,
+          `<span>${cnt} · ${esc(fmtBytes(src.bytes || 0))}</span>`,
+          activeNav.type === 'source' && activeNav.id === src.source,
+          () => openSourceView(src.source)
+        );
+      }
+    }
+  }
+
+  // Staging & Shielded views
+  addSec('📋 檢視與決策箱');
+  addRow(
+    '🧺',
+    '待刪暫存箱',
+    `<span class="q-badge trash">${s.trash_count || 0}</span><span>${esc(fmtGb(s.trash_bytes || 0))}</span>`,
+    activeNav.type === 'trash',
+    () => openSpecialView('trash')
+  );
+  addRow(
+    '✅',
+    '已保留',
+    `<span class="q-badge ok">${s.kept_count || 0}</span>`,
+    activeNav.type === 'kept',
+    () => openSpecialView('kept')
+  );
+  addRow(
+    '🛡️',
+    '受保護回憶',
+    `<span class="q-badge shield">${s.shielded_count || 0}</span>`,
+    activeNav.type === 'shielded',
+    () => openSpecialView('shielded')
+  );
+}
+
+function paintBottomBar() {
+  const s = (OV && OV.stats) || {};
+  const tc = s.trash_count || 0;
+  const tb = s.trash_bytes || 0;
+
+  const uBtn = $('#btnUndo');
+  uBtn.disabled = undoStack.length === 0;
+  uBtn.textContent = undoStack.length ? `↩ 復原 (${undoStack.length})` : '↩ 復原 (Z)';
+
+  $('#barSummary').textContent = `待刪暫存箱 ${tc} 張 · 可釋放 ${fmtGb(tb)} · 受保護回憶 ${s.shielded_count || 0} 張`;
+  const cBtn = $('#btnCommitTrash');
+  cBtn.disabled = tc === 0;
+  cBtn.textContent = `🗑 確認刪除待刪箱 (${tc} 張 · ${fmtGb(tb)})`;
+}
+
+// ==================== MEMORY SHIELD BAR & DRAWER ====================
+function renderShieldBar() {
+  const sh = (OV && OV.shields) || {};
+  const opts = (OV && OV.shield_options) || {};
+  const pMap = Object.fromEntries((opts.persons || []).map(p => [p.person_uuid, p.name]));
+
+  $('#shCount').textContent = `(${OV?.stats?.shielded_count || 0} 張受保護)`;
+  const wrap = $('#shPills');
+  wrap.innerHTML = '';
+
+  const addPill = (text, hard, onRemove) => {
+    const sp = document.createElement('span');
+    sp.className = 'sh-pill' + (hard ? ' hard' : '');
+    sp.innerHTML = `<span>${esc(text)}</span>`;
+    if (onRemove) {
+      const x = document.createElement('span');
+      x.className = 'x';
+      x.textContent = '×';
+      x.title = '移除此項保護';
+      x.onclick = e => { e.stopPropagation(); onRemove(); };
+      sp.appendChild(x);
+    }
+    wrap.appendChild(sp);
+  };
+
+  if (sh.protect_favorites) addPill('❤️ 喜好項目', true);
+  if (sh.protect_edited) addPill('✏️ 已編輯', true);
+  if (sh.protect_in_albums) addPill('🗂️ 相簿內照片', false);
+  if (sh.protect_event_albums) addPill('✨ 活動相簿', false);
+
+  for (const pid of (sh.protected_person_uuids || [])) {
+    addPill('👤 ' + (pMap[pid] || pid), false, () => toggleArrayShield('protected_person_uuids', pid));
+  }
+  for (const t of (sh.protected_topics || [])) {
+    addPill('🎉 ' + t, false, () => toggleArrayShield('protected_topics', t));
+  }
+  for (const a of (sh.protected_albums || [])) {
+    addPill('🗂️ ' + a, false, () => toggleArrayShield('protected_albums', a));
+  }
+  for (const c of (sh.protected_countries || [])) {
+    addPill('✈️ ' + c, false, () => toggleArrayShield('protected_countries', c));
+  }
+  for (let i = 0; i < (sh.protected_date_ranges || []).length; i++) {
+    const dr = sh.protected_date_ranges[i];
+    const lbl = dr.label ? `${dr.label} (${dr.start}~${dr.end})` : `${dr.start}~${dr.end}`;
+    addPill('📅 ' + lbl, false, () => removeDateRange(i));
+  }
+  for (const kw of (sh.protected_keywords || [])) {
+    addPill('🔑 ' + kw, false, () => toggleArrayShield('protected_keywords', kw));
+  }
+
+  if (!wrap.children.length) {
+    wrap.innerHTML = `<span style="font-size:12px;color:var(--dim)">尚未啟用任何護盾規則</span>`;
+  }
+  $('#btnShieldDrawer').textContent = shieldDrawerOpen ? '🛡️ 收合護盾設定 ▲' : '🛡️ 管理回憶護盾';
+}
+
+$('#btnShieldDrawer').onclick = () => {
+  shieldDrawerOpen = !shieldDrawerOpen;
+  $('#shieldDrawer').classList.toggle('open', shieldDrawerOpen);
+  renderShieldBar();
+  if (shieldDrawerOpen) renderShieldDrawer();
+};
+
+function renderShieldDrawer() {
+  const dr = $('#shieldDrawer');
+  const sh = (OV && OV.shields) || {};
+  const opts = (OV && OV.shield_options) || {};
+
+  const pCount = (sh.protected_person_uuids || []).length;
+  const rCount = (sh.protected_topics || []).length + (sh.protected_albums || []).length
+    + (sh.protected_countries || []).length + (sh.protected_date_ranges || []).length
+    + (sh.protected_keywords || []).length;
+
+  dr.innerHTML = `
+    <div class="dr-tabs">
+      <button class="dr-tab ${shieldTab === 'auto' ? 'on' : ''}" data-tab="auto">⚙️ 自動規則</button>
+      <button class="dr-tab ${shieldTab === 'people' ? 'on' : ''}" data-tab="people">👤 保護特定人物${pCount ? ` (${pCount})` : ''}</button>
+      <button class="dr-tab ${shieldTab === 'rules' ? 'on' : ''}" data-tab="rules">🎉 保護事件 / 地點 / 自訂規則${rCount ? ` (${rCount})` : ''}</button>
+    </div>
+    <div id="drBody"></div>`;
+
+  dr.querySelectorAll('.dr-tab').forEach(b => {
+    b.onclick = () => { shieldTab = b.dataset.tab; renderShieldDrawer(); };
+  });
+
+  const body = $('#drBody');
+  if (shieldTab === 'auto') {
+    const rules = [
+      ['protect_favorites', '❤️ 保護喜好項目（硬性護盾）', '凡標記愛心的照片永遠不會被加入待刪箱，即使在連拍精選中也一律保留。'],
+      ['protect_in_albums', '🗂️ 保護已在相簿中的照片', '已在 Apple 照片任何手動相簿內的素材會自動加上回憶護盾。'],
+      ['protect_event_albums', '✨ 保護「活動相簿」已歸類照片', '在「活動相簿」流程中已歸類的重要旅行與活動照片一律受保護。'],
+      ['protect_edited', '✏️ 保護曾編輯過的照片（硬性護盾）', '曾調色、裁切或套用濾鏡的照片視為珍貴回憶，永久鎖定不刪。'],
+      ['allow_dedupe_on_shielded', '👯 允許對受保護照片進行重複/連拍精選', '對受保護人物/活動的連拍或重複照仍可只留最佳 1 張（喜好與已編輯除外；且每組必留至少 1 張）。'],
+    ];
+    const grid = document.createElement('div');
+    grid.className = 'rule-grid';
+    for (const [key, title, desc] of rules) {
+      const on = Boolean(sh[key]);
+      const card = document.createElement('label');
+      card.className = 'rule-card' + (on ? ' on' : '');
+      card.innerHTML = `<input type="checkbox" ${on ? 'checked' : ''}><div><div class="rc-t">${esc(title)}</div><div class="rc-d">${esc(desc)}</div></div>`;
+      card.querySelector('input').onchange = e => saveShieldPatch({ [key]: e.target.checked });
+      grid.appendChild(card);
+    }
+    body.appendChild(grid);
+
+  } else if (shieldTab === 'people') {
+    const persons = opts.persons || [];
+    const bar = document.createElement('div');
+    bar.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap';
+    bar.innerHTML = `<input type="text" id="pSearch" placeholder="搜尋人物名稱…" value="${esc(peopleQuery)}" style="width:220px"><span style="font-size:12px;color:var(--dim)">點擊頭像即可一鍵保護 / 取消保護（共 ${persons.length} 位人物）</span>`;
+    body.appendChild(bar);
+    bar.querySelector('#pSearch').oninput = e => {
+      peopleQuery = e.target.value;
+      renderPeopleGrid(body.querySelector('.people-grid'), persons, sh.protected_person_uuids || []);
+    };
+    const pg = document.createElement('div');
+    pg.className = 'people-grid';
+    body.appendChild(pg);
+    renderPeopleGrid(pg, persons, sh.protected_person_uuids || []);
+
+  } else {
+    // Tab 3: Topics, Albums, Countries, Custom Date Ranges & Keywords
+    const addPillSection = (title, list, keyField, labelFn, activeArr, shieldKey) => {
+      const sec = document.createElement('div');
+      sec.className = 'opt-group';
+      sec.innerHTML = `<h4>${esc(title)}</h4><div class="pill-wrap"></div>`;
+      const pw = sec.querySelector('.pill-wrap');
+      const activeSet = new Set(activeArr || []);
+      if (!list || !list.length) {
+        pw.innerHTML = `<span style="font-size:12px;color:var(--dim)">目前無可用選項</span>`;
+      } else {
+        for (const item of list) {
+          const val = item[keyField];
+          const b = document.createElement('button');
+          b.className = 'toggle-pill' + (activeSet.has(val) ? ' on' : '');
+          b.textContent = labelFn(item);
+          b.onclick = () => toggleArrayShield(shieldKey, val);
+          pw.appendChild(b);
+        }
+      }
+      body.appendChild(sec);
+    };
+
+    addPillSection('🎉 保護活動 / 主題', opts.topics || [], 'topic', x => `${x.topic} (${x.count})`, sh.protected_topics, 'protected_topics');
+    addPillSection('🗂️ 保護指定相簿', opts.albums || [], 'album', x => `${x.album} (${x.count})`, sh.protected_albums, 'protected_albums');
+    addPillSection('✈️ 保護旅遊國家 / 地點', opts.countries || [], 'country', x => `${x.country} (${x.count})`, sh.protected_countries, 'protected_countries');
+
+    // Date Ranges
+    const drSec = document.createElement('div');
+    drSec.className = 'opt-group';
+    drSec.innerHTML = `
+      <h4>📅 自訂保護日期區間</h4>
+      <div class="pill-wrap" id="drPills"></div>
+      <div class="custom-row">
+        <input type="date" id="drStart" title="開始日期">
+        <span style="color:var(--dim)">至</span>
+        <input type="date" id="drEnd" title="結束日期">
+        <input type="text" id="drLabel" placeholder="備註名稱（例如：日本蜜月）" style="width:200px">
+        <button id="btnAddDr">＋ 新增日期區間</button>
+      </div>`;
+    body.appendChild(drSec);
+    const drPills = drSec.querySelector('#drPills');
+    (sh.protected_date_ranges || []).forEach((r, idx) => {
+      const sp = document.createElement('span');
+      sp.className = 'sh-pill';
+      const lbl = r.label ? `${r.label} (${r.start} ~ ${r.end})` : `${r.start} ~ ${r.end}`;
+      sp.innerHTML = `<span>📅 ${esc(lbl)}</span><span class="x">×</span>`;
+      sp.querySelector('.x').onclick = () => removeDateRange(idx);
+      drPills.appendChild(sp);
+    });
+    drSec.querySelector('#btnAddDr').onclick = () => {
+      const start = drSec.querySelector('#drStart').value;
+      const end = drSec.querySelector('#drEnd').value;
+      const label = drSec.querySelector('#drLabel').value.trim();
+      if (!start || !end) { toast('請選擇開始與結束日期', 'err'); return; }
+      const lo = start <= end ? start : end;
+      const hi = start <= end ? end : start;
+      const next = [...(sh.protected_date_ranges || []), { start: lo, end: hi, label }];
+      saveShieldPatch({ protected_date_ranges: next });
+    };
+
+    // Keywords
+    const kwSec = document.createElement('div');
+    kwSec.className = 'opt-group';
+    kwSec.innerHTML = `
+      <h4>🔑 自訂保護關鍵字（比對檔名、地點、主題、標籤、人物）</h4>
+      <div class="pill-wrap" id="kwPills"></div>
+      <div class="custom-row">
+        <input type="text" id="kwInput" placeholder="例如：婚禮、畢業、護照、寶寶" style="width:240px">
+        <button id="btnAddKw">＋ 新增關鍵字</button>
+      </div>`;
+    body.appendChild(kwSec);
+    const kwPills = kwSec.querySelector('#kwPills');
+    (sh.protected_keywords || []).forEach(kw => {
+      const sp = document.createElement('span');
+      sp.className = 'sh-pill';
+      sp.innerHTML = `<span>🔑 ${esc(kw)}</span><span class="x">×</span>`;
+      sp.querySelector('.x').onclick = () => toggleArrayShield('protected_keywords', kw);
+      kwPills.appendChild(sp);
+    });
+    const addKw = () => {
+      const v = kwSec.querySelector('#kwInput').value.trim();
+      if (!v) return;
+      const cur = sh.protected_keywords || [];
+      if (cur.includes(v)) { toast('此關鍵字已存在', 'info'); return; }
+      saveShieldPatch({ protected_keywords: [...cur, v] });
+    };
+    kwSec.querySelector('#btnAddKw').onclick = addKw;
+    kwSec.querySelector('#kwInput').onkeydown = e => { if (e.key === 'Enter') addKw(); };
+  }
+}
+
+function renderPeopleGrid(container, persons, activeList) {
+  container.innerHTML = '';
+  const activeSet = new Set(activeList || []);
+  const q = peopleQuery.trim().toLowerCase();
+  const filtered = persons.filter(p => !q || (p.name || '').toLowerCase().includes(q));
+  if (!filtered.length) {
+    container.innerHTML = `<span style="font-size:12px;color:var(--dim)">沒有符合的人物</span>`;
+    return;
+  }
+  for (const p of filtered) {
+    const on = activeSet.has(p.person_uuid);
+    const card = document.createElement('div');
+    card.className = 'person-card' + (on ? ' on' : '');
+    card.title = `${p.name}（${p.photo_count} 張）${on ? ' — 已啟用保護，點擊取消' : ' — 點擊加入保護'}`;
+
+    const av = document.createElement('div');
+    av.className = 'av-wrap';
+    const fb = document.createElement('div');
+    fb.className = 'av-fb';
+    fb.style.background = avatarColor(p.person_uuid || p.name);
+    fb.textContent = p.is_pet ? '🐾' : initials(p.name);
+    const img = document.createElement('img');
+    img.loading = 'lazy';
+    img.alt = p.name || '';
+    img.src = '/davatar/' + encodeURIComponent(p.person_uuid);
+    img.onerror = () => { img.style.display = 'none'; };
+    av.append(fb, img);
+
+    const nm = document.createElement('div');
+    nm.className = 'person-name';
+    nm.textContent = (p.is_pet ? '🐾 ' : '') + (p.name || '未命名');
+    const cnt = document.createElement('div');
+    cnt.className = 'person-cnt';
+    cnt.textContent = `${p.photo_count || 0} 張`;
+
+    card.append(av, nm, cnt);
+    card.onclick = () => toggleArrayShield('protected_person_uuids', p.person_uuid);
+    container.appendChild(card);
+  }
+}
+
+function toggleArrayShield(key, value) {
+  const cur = [...((OV?.shields || {})[key] || [])];
+  const idx = cur.indexOf(value);
+  if (idx >= 0) cur.splice(idx, 1); else cur.push(value);
+  saveShieldPatch({ [key]: cur });
+}
+
+function removeDateRange(idx) {
+  const cur = [...((OV?.shields || {}).protected_date_ranges || [])];
+  cur.splice(idx, 1);
+  saveShieldPatch({ protected_date_ranges: cur });
+}
+
+async function saveShieldPatch(patch) {
+  try {
+    const nextShields = { ...(OV?.shields || {}), ...patch };
+    const r = await api('/api/declutter/shields', nextShields);
+    if (r.auto_rescued_from_trash > 0) {
+      toast(`🛡️ 已更新護盾，自動從待刪箱救回 ${r.auto_rescued_from_trash} 張受保護照片！`, 'info');
+    } else {
+      toast('🛡️ 回憶護盾已更新', 'info');
+    }
+    await loadOverview(false);
+    await refreshCurrentView();
+  } catch (e) {
+    toast('更新護盾失敗：' + e.message, 'err');
+  }
+}
+
+// ==================== MODE 1: STACKS VIEW ====================
+async function openStacksView() {
+  activeNav = { type: 'stacks', id: '' };
+  sel.clear(); selAnchor = null; focusIdx = -1;
+  renderSidebarQueues();
+  $('#rescueBanner').style.display = 'none';
+  $('#selBar').style.display = 'none';
+  $('#subRow2').style.display = 'none';
+  await fetchStacks(false);
+  $('#content').scrollTop = 0;
+}
+
+async function fetchStacks(append = false) {
+  const offset = append ? stackItems.length : 0;
+  const qs = new URLSearchParams({
+    kind: stackFilter.kind,
+    only_pending: String(stackFilter.only_pending),
+    hide_shielded: String(stackFilter.hide_shielded),
+    sort: stackFilter.sort,
+    limit: String(STACK_LIMIT),
+    offset: String(offset),
+  });
+  try {
+    const d = await api('/api/declutter/stacks?' + qs.toString());
+    stackTotal = d.total_stacks || 0;
+    stackReclaimable = d.total_reclaimable_bytes || 0;
+    stackItems = append ? stackItems.concat(d.stacks || []) : (d.stacks || []);
+    renderStacksView();
+  } catch (e) {
+    toast('載入重複連拍組失敗：' + e.message, 'err');
+  }
+}
+
+function renderStacksView() {
+  $('#viewTitle').textContent = `👯 重複與連拍精選（${stackTotal} 組 · 可省 ${fmtGb(stackReclaimable)}）`;
+
+  const tr = $('#topRight');
+  tr.innerHTML = '';
+  const autoBtn = document.createElement('button');
+  autoBtn.className = 'primary';
+  autoBtn.textContent = '✨ 一鍵套用全部自動精選（留最佳1張）';
+  autoBtn.disabled = stackTotal === 0;
+  autoBtn.onclick = () => applyAutoStacks(null, stackFilter.kind);
+  tr.appendChild(autoBtn);
+
+  const sr = $('#subRow1');
+  sr.innerHTML = '';
+  const kinds = [
+    ['all', '全部'],
+    ['exact_duplicate', '完全重複'],
+    ['burst', '連拍'],
+    ['retake', '相似重拍'],
+  ];
+  for (const [k, lbl] of kinds) {
+    const b = document.createElement('button');
+    b.className = 'chip' + (stackFilter.kind === k ? ' on' : '');
+    b.textContent = lbl;
+    b.onclick = () => { stackFilter.kind = k; fetchStacks(false); };
+    sr.appendChild(b);
+  }
+
+  const pendLbl = document.createElement('label');
+  pendLbl.className = 'chk';
+  pendLbl.innerHTML = `<input type="checkbox" ${stackFilter.only_pending ? 'checked' : ''}> 只看未處理`;
+  pendLbl.querySelector('input').onchange = e => { stackFilter.only_pending = e.target.checked; fetchStacks(false); };
+  sr.appendChild(pendLbl);
+
+  const hideLbl = document.createElement('label');
+  hideLbl.className = 'chk';
+  hideLbl.innerHTML = `<input type="checkbox" ${stackFilter.hide_shielded ? 'checked' : ''}> 隱藏含護盾組`;
+  hideLbl.querySelector('input').onchange = e => { stackFilter.hide_shielded = e.target.checked; fetchStacks(false); };
+  sr.appendChild(hideLbl);
+
+  const sortSel = document.createElement('select');
+  sortSel.innerHTML = `
+    <option value="savings" ${stackFilter.sort === 'savings' ? 'selected' : ''}>省空間最多</option>
+    <option value="count" ${stackFilter.sort === 'count' ? 'selected' : ''}>張數最多</option>
+    <option value="new" ${stackFilter.sort === 'new' ? 'selected' : ''}>最新優先</option>
+    <option value="old" ${stackFilter.sort === 'old' ? 'selected' : ''}>最舊優先</option>`;
+  sortSel.onchange = () => { stackFilter.sort = sortSel.value; fetchStacks(false); };
+  sr.appendChild(sortSel);
+
+  const c = $('#content');
+  c.innerHTML = '';
+  if (!stackItems.length) {
+    c.innerHTML = `<div class="empty-state">🎉 這個篩選條件下沒有重複或連拍組！<br><span style="font-size:12px">可切換上方篩選或到左側智慧分類桶繼續整理。</span></div>`;
+    return;
+  }
+
+  const list = document.createElement('div');
+  list.className = 'stack-list';
+
+  for (const st of stackItems) {
+    const card = document.createElement('div');
+    card.className = 'stack-card';
+
+    const head = document.createElement('div');
+    head.className = 'stack-head';
+    const dt = (st.taken_at || '').replace('T', ' ').slice(0, 16);
+    const kindLbl = KIND_LABELS[st.kind] || st.kind || '相似組';
+    const trashInStack = (st.members || []).filter(m => m.decision === 'trash').length;
+
+    head.innerHTML = `
+      <div class="stack-meta">
+        <span class="kind-pill ${esc(st.kind || 'retake')}">${esc(kindLbl)}</span>
+        <strong>${st.count || (st.members || []).length} 張</strong>
+        <span style="color:var(--dim)">${esc(dt)}</span>
+        <span style="color:var(--ok);font-weight:600">可省 ${esc(fmtBytes(st.reclaimable_bytes || 0))}</span>
+        ${trashInStack ? `<span class="q-badge trash">已待刪 ${trashInStack}</span>` : ''}
+      </div>
+      <div class="stack-actions"></div>`;
+
+    const acts = head.querySelector('.stack-actions');
+    const mkAct = (txt, fn, cls = '') => {
+      const b = document.createElement('button');
+      b.textContent = txt;
+      if (cls) b.className = cls;
+      b.onclick = fn;
+      acts.appendChild(b);
+    };
+    mkAct('👑 只留最佳', () => applyAutoStacks([st.stack_id], 'all'), 'primary');
+    mkAct('✅ 全部保留', () => decideStackMembers(st, 'keep', false, '全部保留此組'));
+    mkAct('🗑 全部進待刪', () => decideStackMembers(st, 'trash', false, '整組加入待刪'));
+    mkAct('🔍 並排比對', () => openSplitCompare(st.stack_id));
+
+    const strip = document.createElement('div');
+    strip.className = 'stack-members';
+
+    for (const m of (st.members || [])) {
+      const isBest = Boolean(m.is_best || m.uuid === st.recommended_keep_uuid);
+      const stCls = m.decision === 'trash' ? 'st-trash' : ((m.decision === 'keep' || isBest) ? 'st-keep' : '');
+      const cardEl = document.createElement('div');
+      cardEl.className = 'smem ' + stCls;
+      cardEl.title = '點擊切換 保留 ↔ 待刪 · 雙擊進入並排比對';
+
+      let tlBadge = '';
+      if (m.decision === 'trash') tlBadge = `<span class="b-tl trash">🗑 待刪</span>`;
+      else if (isBest) tlBadge = `<span class="b-tl keep">👑 保留</span>`;
+      else if (m.decision === 'keep') tlBadge = `<span class="b-tl keep">✅ 保留</span>`;
+      else tlBadge = `<span class="b-tl sug">建議待刪</span>`;
+
+      let trBadge = '';
+      if (m.is_shielded) {
+        const sTip = (m.shield_reasons || []).join(' · ') || '受保護回憶';
+        trBadge = `<span class="b-tr ${m.hard_shielded ? 'hard' : 'shield'}" title="${esc(sTip)}">🛡️ 保護中</span>`;
+      }
+
+      const brBadge = m.video ? `<span class="b-br">▶ ${esc(fmtDur(m.duration))}</span>` : '';
+      const sz = m.size ?? m.size_bytes ?? 0;
+      const w = m.w ?? m.width ?? 0;
+      const h = m.h ?? m.height ?? 0;
+      const resTxt = (w && h) ? `${w}×${h}` : '';
+      const qScore = m.quality_score !== undefined && m.quality_score !== null ? Math.round(m.quality_score) : '—';
+      const sharpTxt = m.sharpness !== undefined && m.sharpness !== null ? `銳利 ${Number(m.sharpness).toFixed(1)}` : '';
+      const diffs = (m.diff_reasons || []).map(r => `<span class="diff-tag">${esc(r)}</span>`).join('');
+
+      cardEl.innerHTML = `
+        <div class="smem-img">
+          <img loading="lazy" src="/dthumb/s/${encodeURIComponent(m.uuid)}" alt="">
+          ${tlBadge}${trBadge}${brBadge}
+        </div>
+        <div class="smem-body">
+          <div class="smem-row">
+            <strong>品質 ${esc(qScore)}</strong>
+            <span class="smem-dim">${esc(sharpTxt)}</span>
+          </div>
+          <div class="smem-row smem-dim">
+            <span>${esc(resTxt)}</span>
+            <span>${esc(fmtBytes(sz))}</span>
+          </div>
+          ${diffs ? `<div class="diff-tags">${diffs}</div>` : ''}
+        </div>`;
+
+      cardEl.onclick = () => toggleStackMemberDecision(st, m);
+      cardEl.ondblclick = e => { e.stopPropagation(); openSplitCompare(st.stack_id, m.uuid); };
+      strip.appendChild(cardEl);
+    }
+
+    card.append(head, strip);
+    list.appendChild(card);
+  }
+
+  c.appendChild(list);
+
+  if (stackItems.length < stackTotal) {
+    const lm = document.createElement('div');
+    lm.className = 'load-more-wrap';
+    const b = document.createElement('button');
+    b.textContent = `載入更多組（已顯示 ${stackItems.length} / ${stackTotal} 組）`;
+    b.onclick = () => fetchStacks(true);
+    lm.appendChild(b);
+    c.appendChild(lm);
+  }
+}
+
+async function applyAutoStacks(stackIds, kind) {
+  try {
+    const payload = { kind: kind || 'all' };
+    if (stackIds) payload.stack_ids = stackIds;
+    const r = await api('/api/declutter/stacks/apply_auto', payload);
+    pushUndo(stackIds ? '此組只留最佳' : '一鍵套用全部自動精選', r.previous, true);
+    const sk = skippedCount(r.skipped_shielded);
+    let msg = `✨ 已精選 ${r.stacks_processed || 0} 組，加入待刪 ${r.trashed_added || 0} 張`;
+    if (sk > 0) msg += `（跳過 ${sk} 張受保護照片）`;
+    toast(msg);
+    await loadOverview(false);
+    await fetchStacks(false);
+  } catch (e) {
+    toast('套用自動精選失敗：' + e.message, 'err');
+  }
+}
+
+async function decideStackMembers(st, status, fromStack, label) {
+  const uuids = (st.members || []).map(m => m.uuid);
+  if (!uuids.length) return;
+  try {
+    const r = await api('/api/declutter/decision', {
+      uuids, status, reason: 'stack_bulk', force_shielded: false, from_stack: fromStack,
+    });
+    pushUndo(label, r.previous, fromStack);
+    const sk = skippedCount(r.skipped_shielded);
+    let msg = `${label}：更新 ${r.updated || 0} 張`;
+    if (sk > 0) msg += `（🛡️ 保護跳過 ${sk} 張）`;
+    toast(msg, sk > 0 && !r.updated ? 'info' : 'ok');
+    await loadOverview(false);
+    await fetchStacks(false);
+  } catch (e) {
+    toast('操作失敗：' + e.message, 'err');
+  }
+}
+
+async function toggleStackMemberDecision(st, m) {
+  const nextStatus = m.decision === 'trash' ? 'keep' : 'trash';
+  try {
+    const r = await api('/api/declutter/decision', {
+      uuids: [m.uuid],
+      status: nextStatus,
+      reason: 'stack_toggle',
+      force_shielded: false,
+      from_stack: true,
+    });
+    if (r.updated > 0) {
+      pushUndo(nextStatus === 'trash' ? '連拍單張進待刪' : '連拍單張改保留', r.previous, true);
+      m.decision = nextStatus;
+      await loadOverview(false);
+      renderStacksView();
+      if (splitState && splitState.stackId === st.stack_id) renderSplitCompare();
+    } else if (skippedCount(r.skipped_shielded) > 0) {
+      const reasons = (m.shield_reasons || []).join('、');
+      toast(`🛡️ 無法加入待刪：受回憶護盾保護${reasons ? '（' + reasons + '）' : ''}，或此組至少需保留 1 張`, 'info');
+    }
+  } catch (e) {
+    toast('更新失敗：' + e.message, 'err');
+  }
+}
+
+// ==================== SPLIT-COMPARE LIGHTBOX ====================
+function openSplitCompare(stackId, focusUuid = null) {
+  const st = stackItems.find(x => x.stack_id === stackId);
+  if (!st || !(st.members || []).length) return;
+  const bestM = st.members.find(m => m.uuid === st.recommended_keep_uuid || m.is_best) || st.members[0];
+  let cands = st.members.filter(m => m.uuid !== bestM.uuid).map(m => m.uuid);
+  if (!cands.length) cands = [bestM.uuid];
+  let candIdx = 0;
+  if (focusUuid && focusUuid !== bestM.uuid) {
+    const i = cands.indexOf(focusUuid);
+    if (i >= 0) candIdx = i;
+  }
+  splitState = { stackId, bestUuid: bestM.uuid, candUuids: cands, candIdx };
+  $('#splitBox').classList.add('open');
+  renderSplitCompare();
+}
+
+function closeSplitCompare() {
+  splitState = null;
+  $('#splitBox').classList.remove('open');
+}
+$('#spClose').onclick = closeSplitCompare;
+
+function renderSplitCompare() {
+  if (!splitState) return;
+  const st = stackItems.find(x => x.stack_id === splitState.stackId);
+  if (!st) { closeSplitCompare(); return; }
+  const memMap = Object.fromEntries((st.members || []).map(m => [m.uuid, m]));
+  const best = memMap[splitState.bestUuid] || st.members[0];
+  const candUuid = splitState.candUuids[splitState.candIdx] || splitState.candUuids[0];
+  const cand = memMap[candUuid] || st.members[st.members.length - 1];
+
+  $('#spTitle').textContent = `🔍 並排比對 · ${KIND_LABELS[st.kind] || st.kind}（候選 ${splitState.candIdx + 1} / ${splitState.candUuids.length}）`;
+
+  const renderPane = (m, isLeft) => {
+    const sz = m.size ?? m.size_bytes ?? 0;
+    const w = m.w ?? m.width ?? 0;
+    const h = m.h ?? m.height ?? 0;
+    const q = m.quality_score !== undefined && m.quality_score !== null ? Math.round(m.quality_score) : '—';
+    const sh = m.sharpness !== undefined && m.sharpness !== null ? Number(m.sharpness).toFixed(1) : '—';
+    const stText = m.decision === 'trash' ? '🗑 待刪' : (m.decision === 'keep' || isLeft ? '👑 保留' : '待決定');
+    const paneCls = m.decision === 'trash' ? 'trash' : (isLeft || m.decision === 'keep' ? 'best' : '');
+    const shieldBadge = m.is_shielded ? `<span class="q-badge shield">🛡️ ${(m.shield_reasons || []).map(esc).join(' · ') || '保護中'}</span>` : '';
+    const diffs = (m.diff_reasons || []).map(r => `<span class="diff-tag">${esc(r)}</span>`).join(' ');
+
+    let deltaHtml = '';
+    if (!isLeft && best) {
+      const bSharp = Number(best.sharpness || 0);
+      const cSharp = Number(m.sharpness || 0);
+      const dSharp = cSharp - bSharp;
+      const bSz = Number(best.size ?? best.size_bytes ?? 0);
+      const dSz = sz - bSz;
+      deltaHtml = `
+        <span style="color:${dSharp >= 0 ? 'var(--ok)' : 'var(--warn)'}">銳利差 ${dSharp >= 0 ? '+' : ''}${dSharp.toFixed(1)}</span>
+        <span style="color:var(--dim)">容量差 ${dSz >= 0 ? '+' : '-'}${esc(fmtBytes(Math.abs(dSz)))}</span>`;
+    }
+
+    return `
+      <div class="sp-pane ${paneCls}">
+        <div class="sp-pane-head">
+          <span>${isLeft ? '👑 最佳基準 (Best)' : `候選 #${splitState.candIdx + 1}`} · ${esc(stText)}</span>
+          ${shieldBadge}
+        </div>
+        <div class="sp-pane-img">
+          <img src="/dthumb/l/${encodeURIComponent(m.uuid)}" alt="">
+        </div>
+        <div class="sp-pane-meta">
+          <span>品質分：<strong>${esc(q)}</strong></span>
+          <span>銳利度：<strong>${esc(sh)}</strong></span>
+          <span>解析度：${w && h ? `${w}×${h}` : '—'}</span>
+          <span>大小：${esc(fmtBytes(sz))}</span>
+          <span>時間：${esc((m.taken_at || '').replace('T', ' ').slice(0, 19))}</span>
+          ${deltaHtml}
+          ${diffs}
+        </div>
+      </div>`;
+  };
+
+  $('#spPanes').innerHTML = renderPane(best, true) + renderPane(cand, false);
+
+  const foot = $('#spFoot');
+  foot.innerHTML = '';
+  const mk = (txt, fn, cls = '', dis = false) => {
+    const b = document.createElement('button');
+    b.textContent = txt;
+    if (cls) b.className = cls;
+    b.disabled = dis;
+    b.onclick = fn;
+    foot.appendChild(b);
+  };
+  mk('← 上一張', () => stepSplit(-1), '', splitState.candUuids.length <= 1);
+  mk('✅ 保留候選 (K)', () => splitAction('keep'), 'ok');
+  mk('🗑 候選進待刪 (D)', () => splitAction('trash'), 'danger');
+  mk('👑 設候選為最佳 (B)', () => splitSetBest(), 'primary');
+  mk('下一張 →', () => stepSplit(1), '', splitState.candUuids.length <= 1);
+}
+
+function stepSplit(delta) {
+  if (!splitState || !splitState.candUuids.length) return;
+  const n = splitState.candUuids.length;
+  splitState.candIdx = (splitState.candIdx + delta + n) % n;
+  renderSplitCompare();
+}
+
+async function splitAction(status) {
+  if (!splitState) return;
+  const st = stackItems.find(x => x.stack_id === splitState.stackId);
+  if (!st) return;
+  const candUuid = splitState.candUuids[splitState.candIdx];
+  const cand = (st.members || []).find(m => m.uuid === candUuid);
+  if (!cand) return;
+  try {
+    const r = await api('/api/declutter/decision', {
+      uuids: [candUuid], status, reason: 'split_compare', force_shielded: false, from_stack: true,
+    });
+    if (r.updated > 0) {
+      pushUndo(status === 'trash' ? '比對加入待刪' : '比對標記保留', r.previous, true);
+      cand.decision = status;
+      await loadOverview(false);
+      renderStacksView();
+      renderSplitCompare();
+    } else if (skippedCount(r.skipped_shielded) > 0) {
+      toast('🛡️ 此照片受回憶護盾保護（或此組至少需保留 1 張）', 'info');
+    }
+  } catch (e) {
+    toast('操作失敗：' + e.message, 'err');
+  }
+}
+
+async function splitSetBest() {
+  if (!splitState) return;
+  const st = stackItems.find(x => x.stack_id === splitState.stackId);
+  if (!st) return;
+  const oldBestUuid = splitState.bestUuid;
+  const newBestUuid = splitState.candUuids[splitState.candIdx];
+  if (oldBestUuid === newBestUuid) return;
+  try {
+    const r1 = await api('/api/declutter/decision', {
+      uuids: [newBestUuid], status: 'keep', reason: 'split_set_best', force_shielded: false, from_stack: true,
+    });
+    const r2 = await api('/api/declutter/decision', {
+      uuids: [oldBestUuid], status: 'trash', reason: 'split_replaced_best', force_shielded: false, from_stack: true,
+    });
+    const combinedPrev = { ...(r1.previous || {}), ...(r2.previous || {}) };
+    pushUndo('更換最佳照片', combinedPrev, true);
+
+    for (const m of (st.members || [])) {
+      if (m.uuid === newBestUuid) { m.decision = 'keep'; m.is_best = true; }
+      if (m.uuid === oldBestUuid) {
+        m.is_best = false;
+        if (r2.updated > 0) m.decision = 'trash';
+      }
+    }
+    st.recommended_keep_uuid = newBestUuid;
+    splitState.bestUuid = newBestUuid;
+    splitState.candUuids = st.members.filter(m => m.uuid !== newBestUuid).map(m => m.uuid);
+    splitState.candIdx = Math.max(0, splitState.candUuids.indexOf(oldBestUuid));
+
+    toast(skippedCount(r2.skipped_shielded) > 0
+      ? '👑 已設為最佳（原最佳因受護盾保護而維持保留）'
+      : '👑 已設為最佳，並將原最佳移入待刪箱');
+    await loadOverview(false);
+    renderStacksView();
+    renderSplitCompare();
+  } catch (e) {
+    toast('設為最佳失敗：' + e.message, 'err');
+  }
+}
+
+// ==================== MODE 2: GRID VIEW ====================
+async function openBucketView(bucketId) {
+  const b = (OV?.buckets || []).find(x => x.id === bucketId);
+  activeNav = { type: 'bucket', id: bucketId };
+  gridState = {
+    view: 'bucket', bucket: bucketId, sub_tag: '', source: '', person: '', topic: '',
+    show_shielded: false, sort: bucketId === 'space_hogs_videos' ? 'size' : 'score',
+    q: '', min_score: 0, video_only: bucketId === 'space_hogs_videos',
+  };
+  clickMode = (b && b.default_mode === 'rescue') ? 'rescue' : 'pick';
+  sel.clear(); selAnchor = null; focusIdx = -1;
+  renderSidebarQueues();
+  await fetchGrid(false);
+  $('#content').scrollTop = 0;
+}
+
+async function openSourceView(sourceName) {
+  activeNav = { type: 'source', id: sourceName };
+  gridState = {
+    view: 'all', bucket: '', sub_tag: '', source: sourceName, person: '', topic: '',
+    show_shielded: false, sort: 'score', q: '', min_score: 0, video_only: false,
+  };
+  clickMode = 'pick';
+  sel.clear(); selAnchor = null; focusIdx = -1;
+  renderSidebarQueues();
+  await fetchGrid(false);
+  $('#content').scrollTop = 0;
+}
+
+async function openSpecialView(viewName) {
+  activeNav = { type: viewName, id: '' };
+  gridState = {
+    view: viewName, bucket: '', sub_tag: '', source: '', person: '', topic: '',
+    show_shielded: viewName === 'shielded' || viewName === 'kept',
+    sort: viewName === 'trash' ? 'size' : 'new',
+    q: '', min_score: 0, video_only: false,
+  };
+  clickMode = 'pick';
+  sel.clear(); selAnchor = null; focusIdx = -1;
+  renderSidebarQueues();
+  await fetchGrid(false);
+  $('#content').scrollTop = 0;
+}
+
+function normalizeSubTags(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw.map(x => typeof x === 'string' ? { tag: x, count: 0 } : { tag: x.tag || x.name || '', count: x.count || 0 }).filter(x => x.tag);
+  }
+  if (typeof raw === 'object') {
+    return Object.entries(raw).map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count);
+  }
+  return [];
+}
+
+async function fetchGrid(append = false) {
+  const offset = append ? gridItems.length : 0;
+  const qs = new URLSearchParams({
+    bucket: gridState.bucket,
+    sub_tag: gridState.sub_tag,
+    source: gridState.source,
+    person: gridState.person,
+    topic: gridState.topic,
+    view: gridState.view,
+    show_shielded: String(gridState.show_shielded),
+    sort: gridState.sort,
+    q: gridState.q,
+    min_score: String(gridState.min_score || 0),
+    video_only: String(gridState.video_only),
+    limit: String(GRID_LIMIT),
+    offset: String(offset),
+  });
+  try {
+    const d = await api('/api/declutter/items?' + qs.toString());
+    gridTotalMatched = d.total_matched || 0;
+    gridTotalBytes = d.total_bytes || 0;
+    gridShieldHidden = d.shielded_hidden_count || 0;
+    if (!append) {
+      gridItems = d.items || [];
+      gridSubTags = normalizeSubTags(d.sub_tags);
+      if (!gridSubTags.length && activeNav.type === 'bucket') {
+        const b = (OV?.buckets || []).find(x => x.id === activeNav.id);
+        gridSubTags = normalizeSubTags(b?.sub_tags);
+      }
+    } else {
+      gridItems = gridItems.concat(d.items || []);
+    }
+    gridMap = Object.fromEntries(gridItems.map(it => [it.uuid, it]));
+    // Keep only still-visible selections
+    for (const u of [...sel]) if (!gridMap[u]) sel.delete(u);
+    renderGridView();
+  } catch (e) {
+    toast('載入照片清單失敗：' + e.message, 'err');
+  }
+}
+
+function getGridTitle() {
+  if (activeNav.type === 'bucket') {
+    const b = (OV?.buckets || []).find(x => x.id === activeNav.id);
+    return `${b?.icon || '📁'} ${b?.label || activeNav.id}`;
+  }
+  if (activeNav.type === 'source') return `📥 匯入來源：${activeNav.id}`;
+  if (activeNav.type === 'trash') return '🧺 待刪暫存箱';
+  if (activeNav.type === 'kept') return '✅ 已保留';
+  if (activeNav.type === 'shielded') return '🛡️ 受保護回憶';
+  return '照片清單';
+}
+
+function renderGridView() {
+  const titleBase = getGridTitle();
+  $('#viewTitle').textContent = `${titleBase}（${gridTotalMatched} 張 · ${fmtBytes(gridTotalBytes)}）`;
+
+  // Top-right: Dual Click Mode Switch (M)
+  const tr = $('#topRight');
+  tr.innerHTML = '';
+  const allowRescue = activeNav.type !== 'trash' && activeNav.type !== 'shielded';
+  if (allowRescue) {
+    const seg = document.createElement('div');
+    seg.className = 'seg';
+    seg.title = '快捷鍵 M 切換操作模式';
+    seg.innerHTML = `
+      <button class="${clickMode === 'rescue' ? 'on rescue' : ''}" data-m="rescue">🎯 反選保留模式</button>
+      <button class="${clickMode === 'pick' ? 'on' : ''}" data-m="pick">☑️ 點選刪除模式</button>`;
+    seg.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        clickMode = b.dataset.m;
+        if (clickMode === 'rescue') sel.clear();
+        renderGridView();
+      };
+    });
+    tr.appendChild(seg);
+  }
+
+  if (activeNav.type === 'trash' && gridTotalMatched > 0) {
+    const clearAllBtn = document.createElement('button');
+    clearAllBtn.textContent = '↩ 清空待刪箱';
+    clearAllBtn.onclick = async () => {
+      if (!confirm(`確定把待刪箱內已顯示的 ${gridItems.length} 張全部移回未決定狀態？`)) return;
+      await applyGridDecision(gridItems.map(x => x.uuid), 'clear', '清空待刪箱');
+    };
+    tr.appendChild(clearAllBtn);
+  }
+
+  // Filter Row 1
+  const sr1 = $('#subRow1');
+  sr1.innerHTML = '';
+
+  const qIn = document.createElement('input');
+  qIn.type = 'text';
+  qIn.placeholder = '搜尋標籤、原因、檔名、地點…';
+  qIn.value = gridState.q;
+  qIn.style.width = '220px';
+  qIn.onkeydown = e => { if (e.key === 'Enter') { gridState.q = qIn.value; fetchGrid(false); } };
+  sr1.appendChild(qIn);
+
+  const qBtn = document.createElement('button');
+  qBtn.textContent = '搜尋';
+  qBtn.onclick = () => { gridState.q = qIn.value; fetchGrid(false); };
+  sr1.appendChild(qBtn);
+
+  const sortSel = document.createElement('select');
+  sortSel.innerHTML = `
+    <option value="score" ${gridState.sort === 'score' ? 'selected' : ''}>最推薦刪</option>
+    <option value="size" ${gridState.sort === 'size' ? 'selected' : ''}>檔案最大</option>
+    <option value="new" ${gridState.sort === 'new' ? 'selected' : ''}>最新優先</option>
+    <option value="old" ${gridState.sort === 'old' ? 'selected' : ''}>最舊優先</option>`;
+  sortSel.onchange = () => { gridState.sort = sortSel.value; fetchGrid(false); };
+  sr1.appendChild(sortSel);
+
+  if (activeNav.type !== 'shielded') {
+    const shLbl = document.createElement('label');
+    shLbl.className = 'chk';
+    const hidTxt = (!gridState.show_shielded && gridShieldHidden > 0) ? ` (+${gridShieldHidden} 隱藏)` : '';
+    shLbl.innerHTML = `<input type="checkbox" ${gridState.show_shielded ? 'checked' : ''}> 顯示受保護照片${esc(hidTxt)}`;
+    shLbl.querySelector('input').onchange = e => { gridState.show_shielded = e.target.checked; fetchGrid(false); };
+    sr1.appendChild(shLbl);
+  }
+
+  const vLbl = document.createElement('label');
+  vLbl.className = 'chk';
+  vLbl.innerHTML = `<input type="checkbox" ${gridState.video_only ? 'checked' : ''}> 僅影片`;
+  vLbl.querySelector('input').onchange = e => { gridState.video_only = e.target.checked; fetchGrid(false); };
+  sr1.appendChild(vLbl);
+
+  if (clickMode === 'pick' && gridItems.length) {
+    const selAllB = document.createElement('button');
+    selAllB.className = 'chip';
+    selAllB.textContent = '全選 (⌘A)';
+    selAllB.onclick = () => { gridItems.forEach(x => sel.add(x.uuid)); paintGridSelection(); };
+    sr1.appendChild(selAllB);
+  }
+
+  // Sub-tag Cluster Chips Row (Row 2)
+  const sr2 = $('#subRow2');
+  sr2.innerHTML = '';
+  if (gridSubTags.length > 0 && activeNav.type === 'bucket') {
+    sr2.style.display = 'flex';
+    const allChip = document.createElement('button');
+    allChip.className = 'chip' + (!gridState.sub_tag ? ' on' : '');
+    allChip.textContent = '全部細類';
+    allChip.onclick = () => { gridState.sub_tag = ''; fetchGrid(false); };
+    sr2.appendChild(allChip);
+
+    for (const st of gridSubTags) {
+      const b = document.createElement('button');
+      b.className = 'chip' + (gridState.sub_tag === st.tag ? ' on' : '');
+      b.textContent = st.count ? `${st.tag} (${st.count})` : st.tag;
+      b.onclick = () => { gridState.sub_tag = (gridState.sub_tag === st.tag ? '' : st.tag); fetchGrid(false); };
+      sr2.appendChild(b);
+    }
+
+    if (gridState.sub_tag) {
+      const blitz = document.createElement('button');
+      blitz.className = 'danger';
+      blitz.style.cssText = 'padding:3px 10px;font-size:12px;border-radius:99px';
+      blitz.textContent = `⚡ 整組「${gridState.sub_tag}」進待刪箱`;
+      blitz.onclick = () => stageSubTagCluster(gridState.sub_tag);
+      sr2.appendChild(blitz);
+    }
+  } else {
+    sr2.style.display = 'none';
+  }
+
+  // Rescue Mode Banner
+  paintRescueBanner();
+
+  // Grid Cards
+  const c = $('#content');
+  c.innerHTML = '';
+
+  if (!gridItems.length) {
+    const hint = (!gridState.show_shielded && gridShieldHidden > 0)
+      ? `<br><span style="font-size:12px;color:var(--shield)">此分類另有 ${gridShieldHidden} 張受回憶護盾保護的照片已自動隱藏。</span>`
+      : '';
+    c.innerHTML = `<div class="empty-state">這個清單目前沒有符合條件的照片。${hint}</div>`;
+    paintGridSelection();
+    return;
+  }
+
+  const grid = document.createElement('div');
+  grid.className = 'cells';
+  gridItems.forEach((it, idx) => grid.appendChild(makeGridCell(it, idx)));
+  c.appendChild(grid);
+
+  if (gridItems.length < gridTotalMatched) {
+    const lm = document.createElement('div');
+    lm.className = 'load-more-wrap';
+    const b = document.createElement('button');
+    b.textContent = `載入更多（已顯示 ${gridItems.length} / ${gridTotalMatched} 張）`;
+    b.onclick = () => fetchGrid(true);
+    lm.appendChild(b);
+    c.appendChild(lm);
+  }
+
+  paintGridSelection();
+}
+
+function getRescueCandidates() {
+  return gridItems.filter(it => !it.decision && !it.is_shielded);
+}
+
+function paintRescueBanner() {
+  const rb = $('#rescueBanner');
+  if (activeNav.type === 'stacks' || clickMode !== 'rescue' || activeNav.type === 'trash' || activeNav.type === 'shielded') {
+    rb.style.display = 'none';
+    return;
+  }
+  const cands = getRescueCandidates();
+  const bytes = cands.reduce((a, x) => a + (x.size || 0), 0);
+  rb.style.display = 'flex';
+  $('#rescueTxt').innerHTML = `<strong>🎯 反選保留模式</strong><span>點擊任何想留下的照片即標記為「✅ 保留」；其餘紅框照片將批次移入待刪箱。</span>`;
+  const btn = $('#btnRescueStage');
+  btn.disabled = cands.length === 0;
+  btn.textContent = cands.length
+    ? `🧺 將其餘 ${cands.length} 張加入待刪箱（省下 ${fmtBytes(bytes)}）`
+    : '✅ 本頁已全部處理完畢';
+  btn.onclick = () => {
+    const list = getRescueCandidates();
+    if (!list.length) return;
+    applyGridDecision(list.map(x => x.uuid), 'trash', `反選保留批次進待刪 (${list.length} 張)`);
+  };
+}
+
+function makeGridCell(it, idx) {
+  const el = document.createElement('div');
+  const isPreTrash = clickMode === 'rescue' && !it.decision && !it.is_shielded && activeNav.type !== 'trash' && activeNav.type !== 'shielded';
+  el.className = 'cell'
+    + (it.decision === 'trash' ? ' st-trash' : '')
+    + (it.decision === 'keep' ? ' st-keep' : '')
+    + (isPreTrash ? ' pre-trash' : '')
+    + (it.is_shielded ? ' st-shielded' : '')
+    + (sel.has(it.uuid) ? ' sel' : '');
+  el.dataset.u = it.uuid;
+
+  const dt = (it.taken_at || '').slice(0, 10);
+  const tipLines = [
+    `${dt} · ${fmtBytes(it.size || 0)}`,
+    it.sub_tag ? `[${it.sub_tag}] ${it.why || ''}` : (it.why || ''),
+    it.place || '',
+    it.imported_by_app ? `來源：${it.imported_by_app}` : '',
+    it.is_shielded ? `🛡️ 受保護：${(it.shield_reasons || []).join('、')}` : '',
+    it.filename || '',
+  ].filter(Boolean);
+  el.title = tipLines.join('\n');
+
+  let tl = '';
+  if (it.decision === 'trash') tl = `<span class="b-tl trash">🗑 待刪</span>`;
+  else if (it.decision === 'keep') tl = `<span class="b-tl keep">✅ 保留</span>`;
+  else if (isPreTrash) tl = `<span class="b-tl pre">預備刪除</span>`;
+
+  let tr = '';
+  if (it.is_shielded) {
+    tr = `<span class="b-tr ${it.hard_shielded ? 'hard' : 'shield'}">${it.favorite ? '❤️' : '🛡️'} 保護</span>`;
+  } else if (it.delete_score !== undefined && it.delete_score !== null) {
+    tr = `<span class="b-tr score">${Math.round(it.delete_score)}分</span>`;
+  }
+
+  const bl = it.stack_id ? `<span class="b-bl" title="屬於重複或連拍組">👯</span>` : '';
+  const br = it.video ? `<span class="b-br">▶ ${esc(fmtDur(it.duration))}</span>` : '';
+  const line2 = it.sub_tag || it.why || it.topic || it.filename || '';
+
+  el.innerHTML = `
+    <div class="imgwrap">
+      <img loading="lazy" src="/dthumb/s/${encodeURIComponent(it.uuid)}" alt="">
+      ${tl}${tr}${bl}${br}
+    </div>
+    <div class="cap">
+      <div class="cap1"><span>${esc(dt)}</span><span>${esc(fmtBytes(it.size || 0))}</span></div>
+      <div class="cap2">${esc(line2)}</div>
+    </div>`;
+
+  el.onclick = e => onGridCellClick(e, it, idx);
+  el.ondblclick = () => openLightbox(idx);
+  return el;
+}
+
+async function onGridCellClick(e, it, idx) {
+  focusIdx = idx;
+  if (document.activeElement && document.activeElement.tagName !== 'INPUT') document.activeElement.blur();
+
+  if (clickMode === 'rescue' && activeNav.type !== 'trash' && activeNav.type !== 'shielded') {
+    if (it.is_shielded && !it.decision) {
+      toast(`🛡️ 此照片受回憶護盾保護：${(it.shield_reasons || []).join('、')}`, 'info');
+      return;
+    }
+    const nextStatus = it.decision === 'keep' ? 'clear' : 'keep';
+    try {
+      const r = await api('/api/declutter/decision', {
+        uuids: [it.uuid], status: nextStatus, reason: 'rescue_click', force_shielded: false, from_stack: false,
+      });
+      pushUndo(nextStatus === 'keep' ? '反選標記保留' : '取消保留標記', r.previous, false);
+      it.decision = nextStatus === 'clear' ? null : nextStatus;
+      await loadOverview(false);
+      // Fast in-place re-render of the cell + banner without losing scroll!
+      const oldEl = document.querySelector(`.cell[data-u="${CSS.escape(it.uuid)}"]`);
+      if (oldEl) oldEl.replaceWith(makeGridCell(it, idx));
+      paintRescueBanner();
+    } catch (err) {
+      toast('更新失敗：' + err.message, 'err');
+    }
+    return;
+  }
+
+  // Pick mode selection
+  const u = it.uuid;
+  if (e.shiftKey && selAnchor !== null) {
+    const [a, b] = [Math.min(selAnchor, idx), Math.max(selAnchor, idx)];
+    if (!(e.metaKey || e.ctrlKey)) sel.clear();
+    for (let k = a; k <= b; k++) {
+      if (gridItems[k]) sel.add(gridItems[k].uuid);
+    }
+  } else if (e.metaKey || e.ctrlKey) {
+    sel.has(u) ? sel.delete(u) : sel.add(u);
+    selAnchor = idx;
+  } else {
+    if (sel.size === 1 && sel.has(u)) sel.clear();
+    else { sel.clear(); sel.add(u); }
+    selAnchor = idx;
+  }
+  paintGridSelection();
+}
+
+function paintGridSelection() {
+  document.querySelectorAll('.cell').forEach(el => {
+    el.classList.toggle('sel', sel.has(el.dataset.u));
+  });
+
+  const sb = $('#selBar');
+  if (activeNav.type === 'stacks' || !sel.size) {
+    sb.style.display = 'none';
+    return;
+  }
+  const selBytes = gridItems.filter(x => sel.has(x.uuid)).reduce((a, x) => a + (x.size || 0), 0);
+  sb.style.display = 'flex';
+  sb.innerHTML = `<strong style="margin-right:4px">已選 ${sel.size} 張（${esc(fmtBytes(selBytes))}）</strong>`;
+
+  const mk = (txt, fn, cls = '') => {
+    const b = document.createElement('button');
+    b.textContent = txt;
+    if (cls) b.className = cls;
+    b.onclick = fn;
+    sb.appendChild(b);
+  };
+  mk('🧺 加入待刪箱 (D)', () => applyGridDecision([...sel], 'trash', `選取加入待刪 (${sel.size} 張)`), 'warn');
+  mk('✅ 標記保留 (K)', () => applyGridDecision([...sel], 'keep', `選取標記保留 (${sel.size} 張)`), 'ok');
+  mk('↩ 清除狀態', () => applyGridDecision([...sel], 'clear', `清除狀態 (${sel.size} 張)`));
+  mk('🗑 立即刪除選取', () => openCommitSafetyModal(false, [...sel]), 'danger');
+  mk('取消選取', () => { sel.clear(); paintGridSelection(); });
+}
+
+async function applyGridDecision(uuids, status, label) {
+  if (!uuids.length) return;
+  try {
+    const r = await api('/api/declutter/decision', {
+      uuids, status, reason: 'grid_action', force_shielded: false, from_stack: false,
+    });
+    pushUndo(label, r.previous, false);
+    const sk = skippedCount(r.skipped_shielded);
+    let msg = `${label}：更新 ${r.updated || 0} 張`;
+    if (sk > 0) msg += `（🛡️ 保護跳過 ${sk} 張）`;
+    toast(msg, sk > 0 && !r.updated ? 'info' : 'ok');
+    sel.clear();
+    await loadOverview(false);
+    await fetchGrid(false);
+  } catch (e) {
+    toast('操作失敗：' + e.message, 'err');
+  }
+}
+
+async function stageSubTagCluster(tag) {
+  try {
+    // Fetch all unshielded undecided items in this sub_tag cluster (up to 2000)
+    const qs = new URLSearchParams({
+      bucket: gridState.bucket,
+      sub_tag: tag,
+      view: gridState.view,
+      show_shielded: 'false',
+      limit: '2000',
+      offset: '0',
+    });
+    const d = await api('/api/declutter/items?' + qs.toString());
+    const targets = (d.items || []).filter(x => !x.is_shielded && x.decision !== 'keep' && x.decision !== 'trash');
+    if (!targets.length) {
+      toast(`「${tag}」中沒有可加入待刪箱的未處理照片`, 'info');
+      return;
+    }
+    await applyGridDecision(targets.map(x => x.uuid), 'trash', `整組「${tag}」進待刪 (${targets.length} 張)`);
+  } catch (e) {
+    toast('整組操作失敗：' + e.message, 'err');
+  }
+}
+
+// ==================== SINGLE-PHOTO LIGHTBOX ====================
+function openLightbox(idx) {
+  if (idx < 0 || idx >= gridItems.length) return;
+  lbIdx = idx;
+  focusIdx = idx;
+  $('#lightbox').classList.add('open');
+  renderLightbox();
+}
+function closeLightbox() {
+  lbIdx = -1;
+  $('#lightbox').classList.remove('open');
+}
+$('#lightbox').addEventListener('click', e => { if (e.target.id === 'lightbox') closeLightbox(); });
+
+function renderLightbox() {
+  if (lbIdx < 0 || lbIdx >= gridItems.length) { closeLightbox(); return; }
+  const it = gridItems[lbIdx];
+  $('#lbImg').src = '/dthumb/l/' + encodeURIComponent(it.uuid);
+
+  const meta = [
+    `${lbIdx + 1} / ${gridItems.length}`,
+    (it.taken_at || '').replace('T', ' ').slice(0, 16),
+    it.place || '',
+    (it.w && it.h) ? `${it.w}×${it.h}` : '',
+    fmtBytes(it.size || 0),
+    it.camera || it.imported_by_app || '',
+  ].filter(Boolean).join(' · ');
+
+  const statusLbl = it.decision === 'trash' ? '🗑 待刪' : (it.decision === 'keep' ? '✅ 已保留' : '未決定');
+  const shieldTxt = it.is_shielded ? ` · 🛡️ ${(it.shield_reasons || []).join('、')}` : '';
+  const peopleTxt = (it.person_names || []).length ? ` · 👤 ${it.person_names.join('、')}` : '';
+  const sigTxt = (it.signals || []).length ? ` · 訊號：${it.signals.join(', ')}` : '';
+
+  $('#lbInfo').innerHTML = `
+    <div><strong>${esc(statusLbl)}</strong> · ${esc(meta)}</div>
+    <div style="color:#c7c7cc;margin-top:3px">
+      ${it.sub_tag ? `[${esc(it.sub_tag)}] ` : ''}${esc(it.why || it.topic || it.filename || '')}
+      ${it.delete_score !== undefined ? `（推薦刪分 ${Math.round(it.delete_score)}）` : ''}${esc(peopleTxt)}${esc(shieldTxt)}${esc(sigTxt)}
+    </div>`;
+
+  const acts = $('#lbActions');
+  acts.innerHTML = '';
+  const mk = (txt, fn, cls = '') => {
+    const b = document.createElement('button');
+    b.textContent = txt;
+    if (cls) b.className = cls;
+    b.onclick = fn;
+    acts.appendChild(b);
+  };
+  mk('← 上一張', () => openLightbox(Math.max(0, lbIdx - 1)));
+  mk('✅ 保留 (K)', () => lbDecide('keep'), 'ok');
+  mk('🗑 進待刪 (D)', () => lbDecide('trash'), 'danger');
+  mk('↩ 清除狀態 (U)', () => lbDecide('clear'));
+  mk('下一張 →', () => openLightbox(Math.min(gridItems.length - 1, lbIdx + 1)));
+  mk('✕ 關閉 (Esc)', closeLightbox);
+}
+
+async function lbDecide(status) {
+  if (lbIdx < 0 || lbIdx >= gridItems.length) return;
+  const it = gridItems[lbIdx];
+  try {
+    const r = await api('/api/declutter/decision', {
+      uuids: [it.uuid], status, reason: 'lightbox', force_shielded: false, from_stack: false,
+    });
+    if (r.updated > 0) {
+      pushUndo(status === 'trash' ? '放大檢視進待刪' : (status === 'keep' ? '放大檢視保留' : '清除狀態'), r.previous, false);
+      it.decision = status === 'clear' ? null : status;
+      await loadOverview(false);
+      const oldEl = document.querySelector(`.cell[data-u="${CSS.escape(it.uuid)}"]`);
+      if (oldEl) oldEl.replaceWith(makeGridCell(it, lbIdx));
+      paintRescueBanner();
+      renderLightbox();
+    } else if (skippedCount(r.skipped_shielded) > 0) {
+      toast(`🛡️ 此照片受回憶護盾保護：${(it.shield_reasons || []).join('、')}`, 'info');
+    }
+  } catch (e) {
+    toast('操作失敗：' + e.message, 'err');
+  }
+}
+
+// ==================== UNDO ====================
+async function performUndo() {
+  if (!undoStack.length) return;
+  const entry = undoStack.pop();
+  paintBottomBar();
+
+  const groups = {
+    keep_0: [], keep_1: [],
+    clear_0: [], clear_1: [],
+    trash_0: [], trash_1: [],
+  };
+  for (const [uuid, prev] of Object.entries(entry.previous || {})) {
+    let st = 'clear';
+    let fs = Boolean(entry.fromStack);
+    if (typeof prev === 'string') {
+      st = prev || 'clear';
+    } else if (prev && typeof prev === 'object') {
+      st = prev.status || 'clear';
+      if (prev.from_stack !== undefined) fs = Boolean(prev.from_stack);
+    }
+    if (st !== 'keep' && st !== 'trash') st = 'clear';
+    groups[`${st}_${fs ? 1 : 0}`].push(uuid);
+  }
+
+  try {
+    // Restore keep & clear first so stacks retain >= 1 non-trash item before restoring trash
+    for (const [st, fs] of [['keep', false], ['keep', true], ['clear', false], ['clear', true], ['trash', false], ['trash', true]]) {
+      const uuids = groups[`${st}_${fs ? 1 : 0}`];
+      if (!uuids.length) continue;
+      await api('/api/declutter/decision', {
+        uuids,
+        status: st,
+        reason: 'undo',
+        force_shielded: false,
+        from_stack: fs,
+      });
+    }
+    toast(`↩ 已復原：${entry.label}`, 'info');
+    await loadOverview(false);
+    await refreshCurrentView();
+  } catch (e) {
+    toast('復原失敗：' + e.message, 'err');
+  }
+}
+$('#btnUndo').onclick = performUndo;
+
+// ==================== COMMIT DELETE (DRY-RUN SAFETY MODAL FIRST!) ====================
+async function openCommitSafetyModal(fromTrash, uuids = null) {
+  try {
+    const req = {
+      from_trash: Boolean(fromTrash),
+      dry_run: true,
+      allow_shielded: false,
+    };
+    if (!fromTrash && uuids) req.uuids = uuids;
+
+    const dry = await api('/api/declutter/commit_delete', req);
+    const count = dry.count || 0;
+    const freed = dry.freed_bytes || 0;
+    const shInc = dry.shielded_included || 0;
+    const shBlk = dry.shielded_blocked || 0;
+
+    // Build bucket breakdown rows (defensive against object or array shapes)
+    const bucketMeta = Object.fromEntries((OV?.buckets || []).map(b => [b.id, b]));
+    const rows = [];
+    const bb = dry.by_bucket;
+    if (Array.isArray(bb)) {
+      for (const x of bb) {
+        const bm = bucketMeta[x.bucket || x.id] || {};
+        rows.push({
+          label: `${bm.icon || '📁'} ${x.label || bm.label || x.bucket || x.id}`,
+          count: x.count || 0,
+          bytes: x.bytes ?? null,
+        });
+      }
+    } else if (bb && typeof bb === 'object') {
+      for (const [k, v] of Object.entries(bb)) {
+        const bm = bucketMeta[k] || {};
+        if (typeof v === 'number') {
+          rows.push({ label: `${bm.icon || '📁'} ${bm.label || k}`, count: v, bytes: null });
+        } else if (v && typeof v === 'object') {
+          rows.push({ label: `${bm.icon || '📁'} ${v.label || bm.label || k}`, count: v.count || 0, bytes: v.bytes ?? null });
+        }
+      }
+    }
+
+    const tableHtml = rows.length ? `
+      <table class="modal-table">
+        <thead><tr><th>來源分類</th><th class="num">張數</th>${rows.some(r => r.bytes !== null) ? '<th class="num">釋放空間</th>' : ''}</tr></thead>
+        <tbody>
+          ${rows.map(r => `<tr><td>${esc(r.label)}</td><td class="num">${r.count} 張</td>${rows.some(x => x.bytes !== null) ? `<td class="num">${r.bytes !== null ? esc(fmtBytes(r.bytes)) : '—'}</td>` : ''}</tr>`).join('')}
+        </tbody>
+      </table>` : '';
+
+    const shieldHtml = shInc === 0
+      ? `<div class="safe-check">🛡️ 安全檢查通過：0 張受保護照片${shBlk > 0 ? `（已自動攔截保護 ${shBlk} 張）` : ''}</div>`
+      : `<div class="safe-check warn">⚠️ 包含 ${shInc} 張受保護照片（僅限允許連拍精選之冗餘複本，每組皆已保留最佳張）</div>`;
+
+    const bodyHtml = `
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:8px">
+        <div style="flex:1;min-width:160px;padding:10px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--line)">
+          <div style="font-size:11px;color:var(--dim)">即將刪除素材</div>
+          <div style="font-size:22px;font-weight:800;color:var(--danger)">${count} 張</div>
+        </div>
+        <div style="flex:1;min-width:160px;padding:10px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--line)">
+          <div style="font-size:11px;color:var(--dim)">預計釋放空間</div>
+          <div style="font-size:22px;font-weight:800;color:var(--ok)">${esc(fmtGb(freed))}</div>
+        </div>
+      </div>
+      ${shieldHtml}
+      ${tableHtml}
+      <p style="margin:12px 0 0;font-size:12px;color:var(--dim);line-height:1.6">
+        ※ <strong>安全備援</strong>：刪除會同步移至 iPhone / iCloud 照片 App 的「<strong>最近刪除</strong>」相簿，<strong>30 天內隨時可完整救回</strong>。<br>
+        ※ 按下確認後，macOS PhotoKit 系統會再跳出一次最終授權確認視窗。
+      </p>`;
+
+    openModal('🗑️ 最終安全確認（刪除前預覽）', bodyHtml, [
+      { text: '取消' },
+      {
+        text: count > 0 ? `確認移至最近刪除（${count} 張）` : '無可刪除照片',
+        cls: 'danger',
+        disabled: count === 0,
+        close: false,
+        onClick: async (btn) => {
+          btn.disabled = true;
+          btn.textContent = '等待 macOS 系統確認…';
+          try {
+            const execReq = { ...req, dry_run: false };
+            const res = await api('/api/declutter/commit_delete', execReq);
+            closeModal();
+            if (res.ok) {
+              undoStack = []; // Deleted items can no longer be undone via staging decisions
+              sel.clear();
+              toast(`✅ 已刪除 ${res.deleted_count || 0} 張，釋放 ${fmtGb(res.freed_bytes || 0)}（30 天內可於最近刪除救回）`);
+              await loadOverview(false);
+              await refreshCurrentView();
+            } else {
+              toast('刪除取消或失敗：' + (res.error || '使用者取消'), 'err');
+            }
+          } catch (err) {
+            closeModal();
+            toast('刪除錯誤：' + err.message, 'err');
+          }
+        },
+      },
+    ]);
+  } catch (e) {
+    toast('預覽刪除清單失敗：' + e.message, 'err');
+  }
+}
+
+$('#btnViewTrash').onclick = () => openSpecialView('trash');
+$('#btnCommitTrash').onclick = () => openCommitSafetyModal(true);
+
+async function refreshCurrentView() {
+  if (activeNav.type === 'stacks') await fetchStacks(false);
+  else await fetchGrid(false);
+}
+
+// ==================== KEYBOARD SHORTCUTS ====================
+window.addEventListener('keydown', e => {
+  const tag = e.target?.tagName;
+  const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+  // Split-compare lightbox takes highest priority
+  if ($('#splitBox').classList.contains('open')) {
+    if (e.key === 'Escape') { e.preventDefault(); closeSplitCompare(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepSplit(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); stepSplit(1); }
+    else if (e.key === 'k' || e.key === 'K') { e.preventDefault(); splitAction('keep'); }
+    else if (e.key === 'd' || e.key === 'D') { e.preventDefault(); splitAction('trash'); }
+    else if (e.key === 'b' || e.key === 'B') { e.preventDefault(); splitSetBest(); }
+    return;
+  }
+
+  // Modal
+  if ($('#modalBg').classList.contains('open')) {
+    if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
+    return;
+  }
+
+  // Single-photo lightbox
+  if ($('#lightbox').classList.contains('open')) {
+    if (e.key === 'Escape' || e.key === ' ') { e.preventDefault(); closeLightbox(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); openLightbox(Math.max(0, lbIdx - 1)); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); openLightbox(Math.min(gridItems.length - 1, lbIdx + 1)); }
+    else if (e.key === 'd' || e.key === 'D') { e.preventDefault(); lbDecide('trash'); }
+    else if (e.key === 'k' || e.key === 'K') { e.preventDefault(); lbDecide('keep'); }
+    else if (e.key === 'u' || e.key === 'U') { e.preventDefault(); lbDecide('clear'); }
+    return;
+  }
+
+  if (inInput) return;
+
+  if ((e.key === 'z' || e.key === 'Z') && (!e.shiftKey)) {
+    if (undoStack.length) { e.preventDefault(); performUndo(); }
+    return;
+  }
+  if (e.key === 'Escape') {
+    if (shieldDrawerOpen) {
+      shieldDrawerOpen = false;
+      $('#shieldDrawer').classList.remove('open');
+      renderShieldBar();
+    } else if (sel.size) {
+      sel.clear();
+      paintGridSelection();
+    }
+    return;
+  }
+
+  if (activeNav.type !== 'stacks') {
+    if (e.key === 'm' || e.key === 'M') {
+      if (activeNav.type !== 'trash' && activeNav.type !== 'shielded') {
+        e.preventDefault();
+        clickMode = clickMode === 'rescue' ? 'pick' : 'rescue';
+        if (clickMode === 'rescue') sel.clear();
+        renderGridView();
+        toast(clickMode === 'rescue' ? '🎯 已切換至「反選保留模式」' : '☑️ 已切換至「點選刪除模式」', 'info');
+      }
+    } else if (e.key === ' ') {
+      if (gridItems.length) {
+        e.preventDefault();
+        openLightbox(focusIdx >= 0 && focusIdx < gridItems.length ? focusIdx : 0);
+      }
+    } else if ((e.metaKey || e.ctrlKey) && (e.key === 'a' || e.key === 'A')) {
+      if (clickMode === 'pick' && gridItems.length) {
+        e.preventDefault();
+        gridItems.forEach(x => sel.add(x.uuid));
+        paintGridSelection();
+      }
+    } else if ((e.key === 'd' || e.key === 'D') && clickMode === 'pick' && sel.size) {
+      e.preventDefault();
+      applyGridDecision([...sel], 'trash', `選取加入待刪 (${sel.size} 張)`);
+    } else if ((e.key === 'k' || e.key === 'K') && clickMode === 'pick' && sel.size) {
+      e.preventDefault();
+      applyGridDecision([...sel], 'keep', `選取標記保留 (${sel.size} 張)`);
+    }
+  }
+});
+
+// Init
+loadOverview(true);
+</script>
+</body>
+</html>

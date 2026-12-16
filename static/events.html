@@ -13,8 +13,8 @@
   body { margin:0; font:14px -apple-system,"PingFang TC",sans-serif; background:var(--bg); color:var(--text); display:flex; height:100vh; overflow:hidden; user-select:none; }
 
   #side { width:310px; background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; flex-shrink:0; }
-  .nav { display:flex; gap:6px; padding:10px 12px 6px; border-bottom:1px solid var(--line); }
-  .nav a { flex:1; text-align:center; padding:6px 8px; border-radius:6px; text-decoration:none; color:var(--dim); font-size:13px; font-weight:600; }
+  .nav { display:flex; gap:4px; padding:10px 10px 8px; border-bottom:1px solid var(--line); }
+  .nav a { flex:1; text-align:center; padding:6px 4px; border-radius:6px; text-decoration:none; color:var(--dim); font-size:12px; font-weight:600; white-space:nowrap; }
   .nav a.on { background:var(--accent); color:#fff; }
   .nav a:hover:not(.on) { background:var(--card); color:var(--text); }
 
@@ -96,6 +96,7 @@
   <div class="nav">
     <a href="/">📱 截圖清理</a>
     <a href="/events" class="on">🗂️ 活動相簿</a>
+    <a href="/declutter">🧹 智慧瘦身</a>
   </div>
   <div id="sideHead">
     <div id="sum">載入中…</div>
@@ -130,6 +131,7 @@
 
 <script>
 const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let PROP = null;
 let mode = 'album'; // 'album' | 'unassigned'
 let curAlbumId = null;
@@ -398,7 +400,7 @@ function renderUnassignedView() {
     sr.appendChild(b);
   }
   const ySel = document.createElement('select');
-  ySel.innerHTML = `<option value="">全部年份</option>` + Object.entries(d.by_year).map(([y,n]) => `<option value="${y}" ${unFilters.year===y?'selected':''}>${y} (${n})</option>`).join('');
+  ySel.innerHTML = `<option value="">全部年份</option>` + Object.entries(d.by_year).map(([y,n]) => `<option value="${esc(y)}" ${unFilters.year===y?'selected':''}>${esc(y)} (${n})</option>`).join('');
   ySel.onchange = () => { unFilters.year = ySel.value; openUnassigned(); };
   sr.appendChild(ySel);
 
@@ -422,9 +424,9 @@ function makeCell(it, idx, group) {
   let tl = '';
   if (it.tag === 'rescued_nogps') tl = `<span class="badge-tl resc">📌 跨日撈回</span>`;
   else if (it.tag === 'low_conf') tl = `<span class="badge-tl low">? 邊界</span>`;
-  else if (group === 'near' || mode === 'unassigned') tl = `<span class="badge-tl">${it.event_hint || it.kind}</span>`;
+  else if (group === 'near' || mode === 'unassigned') tl = `<span class="badge-tl">${esc(it.event_hint || it.kind)}</span>`;
   const br = it.video ? `<span class="badge-br">▶ ${it.duration ? Math.round(it.duration)+'s' : 'VID'}</span>` : '';
-  c.innerHTML = `<div class="imgwrap"><img loading="lazy" src="/evthumb/s/${it.uuid}"></div>${tl}${br}<div class="cap">${dt} · ${it.scene || it.event_hint || ''}</div>`;
+  c.innerHTML = `<div class="imgwrap"><img loading="lazy" src="/evthumb/s/${encodeURIComponent(it.uuid)}"></div>${tl}${br}<div class="cap">${esc(dt)} · ${esc(it.scene || it.event_hint || '')}</div>`;
   c.onclick = e => {
     const isMain = group === 'main';
     const order = isMain ? mainOrder : nearOrder;
@@ -497,7 +499,7 @@ function paintSelection() {
 
 function pickAlbumModal(title, onPick) {
   const opts = allAlbumsFlat().filter(a => a.id !== curAlbumId)
-    .map(a => `<option value="${a.id}">${a.folder_name} / ${a.name} (${a.count})</option>`).join('');
+    .map(a => `<option value="${esc(a.id)}">${esc(a.folder_name)} / ${esc(a.name)} (${a.count})</option>`).join('');
   openModal(title, `<select id="mAlbSel" style="width:100%;padding:8px">${opts}</select>`, [
     { text: '取消' },
     { text: '確定', cls: 'primary', onClick: () => onPick($('#mAlbSel').value) },
@@ -506,9 +508,9 @@ function pickAlbumModal(title, onPick) {
 
 function mergeAlbumModal(srcAlb) {
   const opts = allAlbumsFlat().filter(a => a.id !== srcAlb.id)
-    .map(a => `<option value="${a.id}">${a.folder_name} / ${a.name} (${a.count})</option>`).join('');
+    .map(a => `<option value="${esc(a.id)}">${esc(a.folder_name)} / ${esc(a.name)} (${a.count})</option>`).join('');
   openModal(`將「${srcAlb.name}」合併到…`,
-    `<p style="color:var(--dim);margin-top:0">「${srcAlb.name}」內所有照片會併入目標相簿，並移除原相簿。</p><select id="mMergeSel" style="width:100%;padding:8px">${opts}</select>`,
+    `<p style="color:var(--dim);margin-top:0">「${esc(srcAlb.name)}」內所有照片會併入目標相簿，並移除原相簿。</p><select id="mMergeSel" style="width:100%;padding:8px">${opts}</select>`,
     [
       { text: '取消' },
       { text: '確認合併', cls: 'primary', onClick: async () => {
@@ -521,7 +523,7 @@ function mergeAlbumModal(srcAlb) {
 }
 
 function createAlbumPrompt(defaultFolderId, uuids) {
-  const fOpts = PROP.folders.map(f => `<option value="${f.id}" ${f.id===defaultFolderId?'selected':''}>${f.name}</option>`).join('');
+  const fOpts = PROP.folders.map(f => `<option value="${esc(f.id)}" ${f.id===defaultFolderId?'selected':''}>${esc(f.name)}</option>`).join('');
   openModal('建立新相簿', `
     <div style="display:flex;flex-direction:column;gap:10px">
       <label>所屬檔案夾：<br><select id="cFold" style="width:100%;margin-top:4px">${fOpts}</select></label>
@@ -541,9 +543,9 @@ function createAlbumPrompt(defaultFolderId, uuids) {
 async function showDryRun() {
   const r = await api('/api/events/apply', { dry_run: true });
   if (!r.ok) { toast(r.error, true); return; }
-  const rows = r.albums.map(a => `<tr><td style="padding:4px 8px;color:var(--dim)">${a.folder}</td><td style="padding:4px 8px">${a.album}</td><td style="padding:4px 8px;text-align:right">${a.count} 筆</td></tr>`).join('');
+  const rows = r.albums.map(a => `<tr><td style="padding:4px 8px;color:var(--dim)">${esc(a.folder)}</td><td style="padding:4px 8px">${esc(a.album)}</td><td style="padding:4px 8px;text-align:right">${a.count} 筆</td></tr>`).join('');
   openModal('寫入預覽（Dry Run）', `
-    <p style="margin-top:0">根檔案夾：<strong>${r.root_folder || '（最外層）'}</strong><br>
+    <p style="margin-top:0">根檔案夾：<strong>${esc(r.root_folder || '（最外層）')}</strong><br>
     共 <strong>${r.folders_count}</strong> 個檔案夾、<strong>${r.albums_count}</strong> 本相簿、<strong>${r.total_items}</strong> 筆素材。<br>
     <span style="color:var(--dim)">※ 非破壞性操作：僅建立參照，不會複製檔案，也不會改動任何現有相簿。</span></p>
     <table style="width:100%;border-collapse:collapse">${rows}</table>`,
